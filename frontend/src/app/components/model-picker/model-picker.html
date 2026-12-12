@@ -15,7 +15,7 @@
         (ngModelChange)="onInput($event)"
         [matAutocomplete]="auto"
         [matAutocompleteDisabled]="catalog()"
-        (keydown.arrowdown)="catalog() && focusModel(0, $event)"
+        (keydown.arrowdown)="catalog() ? focusModel(0, $event) : null"
         [disabled]="disabled()"
         placeholder="Type to search, e.g. anthropic sonnet"
         autocomplete="off"

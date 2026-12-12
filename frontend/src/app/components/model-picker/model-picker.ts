@@ -127,11 +127,8 @@ export class ModelPicker {
 
   readonly groups = computed(() => groupByProvider(this.matches(), this.featuredProviders()));
   readonly visibleCount = linkedSignal({ source: this.matches, computation: () => this.pageSize });
-  readonly visibleModels = computed(() =>
-    this.groups()
-      .flatMap((group) => group.models)
-      .slice(0, this.visibleCount()),
-  );
+  // The flat table ranks all matches together. Only the autocomplete has provider sections.
+  readonly visibleModels = computed(() => this.matches().slice(0, this.visibleCount()));
   readonly providers = computed(() => providerOptions(this.models(), this.featuredProviders()));
 
   readonly displayModel = (value: OpenRouterModelOption | string | null): string =>

@@ -1660,6 +1660,36 @@ describe('TournamentSetup', () => {
     expect(document.activeElement).toBe(name);
   });
 
+  it('saves an existing human under a new name but prevents adding a second human', async () => {
+    const fixture = await renderSetup(createStatusApi());
+    const element: HTMLElement = fixture.nativeElement;
+    const setup = fixture.componentInstance;
+    setup.participants.set([{ playerName: 'Human', controlType: 'HUMAN', seed: 0 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const addHuman = () =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.section-bar button')).find((b) =>
+        b.textContent?.includes('Add human'),
+      )!;
+    expect(addHuman().disabled).toBe(true);
+    element.querySelector<HTMLButtonElement>('.edit-button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = displayNameInput(element);
+    input.value = 'Club guest';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const save = element.querySelector<HTMLButtonElement>('.add-button')!;
+    expect(save.disabled).toBe(false);
+    save.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(setup.participants()).toEqual([
+      expect.objectContaining({ playerName: 'Club guest', controlType: 'HUMAN', seed: 0 }),
+    ]);
+    expect(addHuman().disabled).toBe(true);
+  });
+
   it('returns to the visible Models control after removing the last player from Rules', async () => {
     const fixture = await renderSetup(createStatusApi());
     const element: HTMLElement = fixture.nativeElement;

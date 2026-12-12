@@ -275,7 +275,7 @@ Concurrent catalog lookups use a consistent snapshot for freshness and model dat
 
 Type into *Model*: every word must appear in the model's name, id or provider, in any order, so "anthropic sonnet", "sonnet 5.5" and "gpt 6" all work ("-", "." and spaces are interchangeable).
 
-Models are grouped by provider (the featured providers from `openrouter.featured-providers` first). Compare the model name, input/output price per 1M tokens and context window in aligned columns. The catalog shows the model ID beneath its name. *Free* and *Reasoning* markers appear beside the model name where applicable. A price that would round to zero appears as `<0.0001`, while zero appears as `0` and unknown prices appear as `n/a`.
+The table ranks matches across providers before showing the first page. The participant editor’s suggestions group models by provider, with the featured providers from `openrouter.featured-providers` first. Compare the model name, input/output price per 1M tokens and context window in aligned columns. The catalog shows the model ID beneath its name. *Free* and *Reasoning* markers appear beside the model name where applicable. A price that would round to zero appears as `<0.0001`, while zero appears as `0` and unknown prices appear as `n/a`.
 
 Narrow the list by provider, *Reasoning only* or *Free only* (input and output price 0) and sort by *Newest* (default), *Cheapest* (input + output price) or *Intelligence Index*; models without that value go last.
 
@@ -285,7 +285,7 @@ In the participant editor, arrow keys and Enter select a model. Choosing a model
 
 The participant editor shows the selected model's release date, input/output/cache-read price per 1M tokens, context window, max output tokens, reasoning (always on or optional, effort levels, default effort), Intelligence Index and description, with "n/a" for anything OpenRouter does not provide.
 
-OpenRouter's moving "latest" aliases (ids starting with "~", such as `~anthropic/claude-sonnet-latest`) are listed under their provider after its concrete models and marked *Latest alias*: OpenRouter routes them to the provider's newest model, so results can't be tied to a fixed model version.
+OpenRouter's moving "latest" aliases (ids starting with "~", such as `~anthropic/claude-sonnet-latest`) follow concrete models in the table and within each provider in the editor. They are marked *Latest alias*: OpenRouter routes them to the provider's newest model, so results can't be tied to a fixed model version.
 
 API: `GET /api/models?featuredOnly=false&limit=0` returns the whole catalog (`limit=0` means no cap; the default is 120 and other values are capped at 300).
 

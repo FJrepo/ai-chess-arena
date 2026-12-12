@@ -86,6 +86,23 @@ describe('ModelPicker', () => {
     expect(rows()).toHaveLength(40);
   });
 
+  it('sorts the flat catalog across providers before paging without regrouping featured models', async () => {
+    const paid = Array.from({ length: 45 }, (_, i) =>
+      catalogModel('openai/large-' + i, { promptPricePerMillion: 1, completionPricePerMillion: 5 }),
+    );
+    const fixture = render([...paid, free]);
+    fixture.componentRef.setInput('catalog', true);
+    fixture.componentInstance.sort.set('cheapest');
+    await settle(fixture);
+    expect(fixture.componentInstance.groups()[0].provider).toBe('openai');
+    expect(fixture.nativeElement.querySelector('.catalog .configure').textContent).toContain(
+      free.id,
+    );
+    expect(fixture.componentInstance.visibleModels()).toEqual(
+      fixture.componentInstance.matches().slice(0, 40),
+    );
+  });
+
   it('groups the whole catalog by provider, featured providers first, newest first', () => {
     const picker = render().componentInstance;
 
