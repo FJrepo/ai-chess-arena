@@ -1,19 +1,50 @@
 <div class="tournament-setup desktop-page">
-  <section class="page-hero-surface page-hero setup-hero">
+  <section class="setup-hero" [attr.inert]="sourceId() && !rematchSource() ? '' : null">
     <div class="page-title-block">
-      <span class="page-kicker">{{ sourceId() ? 'Rematch' : 'New bracket' }}</span>
-      <h1 class="page-title">Create Tournament</h1>
-      <p class="page-subtitle">
-        @if (rematchSource(); as source) {
-          Review the lineup and settings from
-          <a [routerLink]="['/tournaments', source.id]">{{ source.name }}</a>.
-        } @else if (!sourceId()) {
-          Pick OpenRouter models, configure rules, and launch a bracket in minutes.
-        }
-      </p>
+      <h1 class="page-title">{{ sourceId() ? 'Set up rematch' : 'Create tournament' }}</h1>
+      @if (rematchSource(); as source) {
+        <a [routerLink]="['/tournaments', source.id]">{{ source.name }}</a>
+      }
     </div>
+    <div>
+      <mat-form-field
+        appearance="outline"
+        floatLabel="always"
+        subscriptSizing="dynamic"
+        class="full-width lineup-name"
+      >
+        <mat-label>Tournament Name</mat-label>
+        <input matInput [(ngModel)]="name" placeholder="e.g. AI Chess Championship 2026" />
+      </mat-form-field>
+      @if (!nameValid()) {
+        <p class="create-error" role="alert">
+          Use 255 characters or fewer for the tournament name.
+        </p>
+      }
+    </div>
+    @if (!sourceId()) {
+      <section class="recipe-field" aria-labelledby="setup-recipe-heading">
+        <h3 class="cdk-visually-hidden" id="setup-recipe-heading">Recipe</h3>
+        <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+          <mat-label>Test recipe</mat-label>
+          <mat-select [ngModel]="recipeId" (ngModelChange)="applyRecipe($event)">
+            <mat-option value="">Custom settings</mat-option>
+            @for (recipe of recipes; track recipe.id) {
+              <mat-option [value]="recipe.id">{{ recipe.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </section>
+    }
   </section>
-
+  @if (selectedRecipe && !sourceId()) {
+    <p class="recipe-note" aria-live="polite">
+      {{ recipeEdited ? 'Settings changed since you chose this recipe.' : selectedRecipe.summary }}
+      <a [href]="recipeLink(selectedRecipe)" target="_blank" rel="noopener noreferrer"
+        >Benchmark guide</a
+      >
+    </p>
+  }
   @if (rematchLoadError(); as error) {
     <div class="openrouter-status warn" role="alert">
       {{ error }}
@@ -30,29 +61,50 @@
     [class.rematch-hidden]="sourceId() && !rematchSource()"
   >
     <div class="setup-main">
-      <mat-card class="panel participants-card">
-        <mat-card-header>
-          @if (editingParticipantIndex() === null) {
-            <h2 mat-card-title>Add participant</h2>
-          } @else {
-            <h2 mat-card-title>Edit participant</h2>
-          }
-          <mat-card-subtitle
-            >Choose an OpenRouter
-            <span class="hint-tail"
-              >model.
-              <button
-                mat-icon-button
-                type="button"
-                class="hint-help"
-                aria-label="About model selection"
-                matTooltip="Choose from OpenRouter models instead of typing model IDs manually."
-              >
-                <mat-icon>help_outline</mat-icon>
-              </button></span
-            ></mat-card-subtitle
+      <div class="section-bar">
+        <div role="group" aria-label="Tournament setup">
+          <button
+            #modelsButton
+            type="button"
+            [attr.aria-pressed]="section() === 'models'"
+            aria-controls="models-panel"
+            (click)="section.set('models')"
           >
-        </mat-card-header>
+            Models
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="section() === 'rules'"
+            aria-controls="rules-panel"
+            (click)="section.set('rules')"
+          >
+            Rules &amp; limits
+          </button>
+        </div>
+        @if (section() === 'models' && !editorOpen()) {
+          <button
+            #customizeButton
+            class="customize"
+            mat-button
+            type="button"
+            (click)="configurePlayer()"
+          >
+            <mat-icon>tune</mat-icon>Custom player
+          </button>
+          <button
+            mat-button
+            type="button"
+            [disabled]="hasHumanParticipant()"
+            (click)="configurePlayer(undefined, true)"
+          >
+            <mat-icon>person_add</mat-icon>Add human
+          </button>
+        }
+      </div>
+      <mat-card id="models-panel" [hidden]="section() !== 'models'" class="panel participants-card">
+        <h2 class="editor-title" [class.cdk-visually-hidden]="!editorOpen()">
+          {{ editingParticipantIndex() === null ? 'Add participant' : 'Edit participant' }}
+        </h2>
         <mat-card-content>
           @if (modelsLoading()) {
             <div
@@ -104,6 +156,11 @@
             <app-model-picker
               class="model-picker setup-model-picker"
               [models]="models()"
+              [catalog]="!editorOpen()"
+              [addedIds]="addedIds()"
+              [addDisabled]="(!!sourceId() && !rematchSeedAvailable()) || creating()"
+              (quickAdd)="quickAdd($event)"
+              (configure)="configurePlayer($event)"
               [featuredProviders]="featuredProviders()"
               [disabled]="modelsLoading() || models().length === 0"
               [selectedId]="newModelId"
@@ -112,187 +169,159 @@
             />
           }
 
-          @if (newControlType === 'AI') {
-            @if (selectedModel(); as model) {
-              <app-model-details class="model-details-card setup-model-details" [model]="model" />
+          @if (editorOpen()) {
+            @if (newControlType === 'AI') {
+              @if (selectedModel(); as model) {
+                <app-model-details class="model-details-card setup-model-details" [model]="model" />
 
-              <div class="add-participant participant-effort">
-                @if (selectedModelEfforts().length > 0) {
-                  <mat-form-field
-                    appearance="outline"
-                    floatLabel="always"
-                    subscriptSizing="dynamic"
-                    class="participant-effort-field"
-                  >
-                    <mat-label>Reasoning effort for this participant</mat-label>
-                    <mat-select
-                      [(ngModel)]="newReasoningEffort"
-                      [placeholder]="tournamentEffortOptionLabel()"
+                <div class="add-participant participant-effort">
+                  @if (selectedModelEfforts().length > 0) {
+                    <mat-form-field
+                      appearance="outline"
+                      floatLabel="always"
+                      subscriptSizing="dynamic"
+                      class="participant-effort-field"
                     >
-                      <mat-option [value]="null">{{ tournamentEffortOptionLabel() }}</mat-option>
-                      @for (effort of selectedModelEfforts(); track effort) {
-                        <mat-option [value]="effort">{{ reasoningEffortLabel(effort) }}</mat-option>
-                      }
-                    </mat-select>
-                    <mat-hint>Only the levels this model offers</mat-hint>
-                  </mat-form-field>
-                } @else {
-                  <span class="caption participant-effort-na"
-                    >Reasoning effort:
+                      <mat-label>Reasoning effort for this participant</mat-label>
+                      <mat-select
+                        [(ngModel)]="newReasoningEffort"
+                        [placeholder]="tournamentEffortOptionLabel()"
+                      >
+                        <mat-option [value]="null">{{ tournamentEffortOptionLabel() }}</mat-option>
+                        @for (effort of selectedModelEfforts(); track effort) {
+                          <mat-option [value]="effort">{{
+                            reasoningEffortLabel(effort)
+                          }}</mat-option>
+                        }
+                      </mat-select>
+                      <mat-hint>Only the levels this model offers</mat-hint>
+                    </mat-form-field>
+                  } @else {
+                    <span class="caption participant-effort-na"
+                      >Reasoning effort:
+                      <span class="hint-tail"
+                        >n/a
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="hint-help"
+                          aria-label="About participant reasoning effort"
+                          matTooltip="This model offers no effort levels."
+                        >
+                          <mat-icon>help_outline</mat-icon>
+                        </button></span
+                      ></span
+                    >
+                  }
+                </div>
+              }
+            }
+
+            <div class="add-participant">
+              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+                <mat-label>Display Name</mat-label>
+                <input
+                  matInput
+                  #participantName
+                  [(ngModel)]="newPlayerName"
+                  placeholder="e.g. Claude Opus 4.6"
+                />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+                <mat-label>Control Type</mat-label>
+                <mat-select [(ngModel)]="newControlType">
+                  <mat-option value="AI">AI Model</mat-option>
+                  <mat-option value="HUMAN" [disabled]="hasHumanParticipant()"
+                    >Human Player</mat-option
+                  >
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            @if (newControlType === 'AI') {
+              <button
+                mat-button
+                type="button"
+                class="instructions-toggle"
+                [attr.aria-expanded]="showParticipantInstructions"
+                aria-controls="participant-instructions"
+                (click)="showParticipantInstructions = !showParticipantInstructions"
+              >
+                {{ showParticipantInstructions ? '−' : '+' }} Custom instructions
+              </button>
+              @if (showParticipantInstructions) {
+                <mat-form-field appearance="outline" floatLabel="always" class="full-width">
+                  <mat-label>Participant Custom Instructions</mat-label>
+                  <textarea
+                    matInput
+                    #participantInstructions
+                    id="participant-instructions"
+                    [(ngModel)]="newCustomInstructions"
+                    rows="3"
+                    placeholder="Optional instructions for this participant"
+                  ></textarea>
+                  <mat-hint
+                    >Overrides shared
                     <span class="hint-tail"
-                      >n/a
+                      >instructions.
                       <button
                         mat-icon-button
                         type="button"
                         class="hint-help"
-                        aria-label="About participant reasoning effort"
-                        matTooltip="This model offers no effort levels."
+                        aria-label="About participant instructions"
+                        matTooltip="Optional override for this participant only. Leave blank to use shared tournament instructions."
                       >
                         <mat-icon>help_outline</mat-icon>
                       </button></span
-                    ></span
+                    ></mat-hint
                   >
+                </mat-form-field>
+              }
+            }
+
+            <div class="add-row">
+              @let seedBlocked = !!sourceId() && !rematchSeedAvailable();
+              @let humanBlocked = newControlType === 'HUMAN' && hasHumanParticipant();
+              <div class="add-action">
+                <button
+                  #addButton
+                  mat-stroked-button
+                  type="button"
+                  class="add-button"
+                  (click)="addParticipant()"
+                  [disabled]="!canAddParticipant()"
+                  [attr.aria-describedby]="
+                    seedBlocked || humanBlocked ? 'add-participant-reason' : null
+                  "
+                >
+                  <mat-icon>{{ editingParticipantIndex() === null ? 'add' : 'check' }}</mat-icon>
+                  <span>{{
+                    editingParticipantIndex() === null ? 'Add Participant' : 'Save Participant'
+                  }}</span>
+                </button>
+                <button mat-button type="button" (click)="cancelPlayer()">
+                  {{ editingParticipantIndex() === null ? 'Cancel' : 'Cancel edit' }}
+                </button>
+                @if (seedBlocked || humanBlocked) {
+                  <span class="caption" id="add-participant-reason">
+                    @if (seedBlocked) {
+                      Remove the participant with the highest seed before adding a new one.
+                    } @else {
+                      Only one human player per tournament.
+                    }
+                  </span>
                 }
               </div>
-            }
-          }
-
-          <div class="add-participant">
-            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-              <mat-label>Display Name</mat-label>
-              <input
-                matInput
-                #participantName
-                [(ngModel)]="newPlayerName"
-                placeholder="e.g. Claude Opus 4.6"
-              />
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-              <mat-label>Control Type</mat-label>
-              <mat-select [(ngModel)]="newControlType">
-                <mat-option value="AI">AI Model</mat-option>
-                <mat-option value="HUMAN" [disabled]="hasHumanParticipant()"
-                  >Human Player</mat-option
-                >
-              </mat-select>
-            </mat-form-field>
-          </div>
-
-          @if (newControlType === 'AI') {
-            <button
-              mat-button
-              type="button"
-              class="instructions-toggle"
-              [attr.aria-expanded]="showParticipantInstructions"
-              aria-controls="participant-instructions"
-              (click)="showParticipantInstructions = !showParticipantInstructions"
-            >
-              {{ showParticipantInstructions ? '−' : '+' }} Custom instructions
-            </button>
-            @if (showParticipantInstructions) {
-              <mat-form-field appearance="outline" floatLabel="always" class="full-width">
-                <mat-label>Participant Custom Instructions</mat-label>
-                <textarea
-                  matInput
-                  #participantInstructions
-                  id="participant-instructions"
-                  [(ngModel)]="newCustomInstructions"
-                  rows="3"
-                  placeholder="Optional instructions for this participant"
-                ></textarea>
-                <mat-hint
-                  >Overrides shared
-                  <span class="hint-tail"
-                    >instructions.
-                    <button
-                      mat-icon-button
-                      type="button"
-                      class="hint-help"
-                      aria-label="About participant instructions"
-                      matTooltip="Optional override for this participant only. Leave blank to use shared tournament instructions."
-                    >
-                      <mat-icon>help_outline</mat-icon>
-                    </button></span
-                  ></mat-hint
-                >
-              </mat-form-field>
-            }
-          }
-
-          <div class="add-row">
-            @let seedBlocked = !!sourceId() && !rematchSeedAvailable();
-            @let humanBlocked = newControlType === 'HUMAN' && hasHumanParticipant();
-            <div class="add-action">
-              <button
-                #addButton
-                mat-stroked-button
-                type="button"
-                class="add-button"
-                (click)="addParticipant()"
-                [disabled]="!canAddParticipant()"
-                [attr.aria-describedby]="
-                  seedBlocked || humanBlocked ? 'add-participant-reason' : null
-                "
-              >
-                <mat-icon>{{ editingParticipantIndex() === null ? 'add' : 'check' }}</mat-icon>
-                <span>{{
-                  editingParticipantIndex() === null ? 'Add Participant' : 'Save Participant'
-                }}</span>
-              </button>
-              @if (editingParticipantIndex() !== null) {
-                <button mat-button type="button" (click)="resetParticipantForm()">
-                  Cancel edit
-                </button>
-              }
-              @if (seedBlocked || humanBlocked) {
-                <span class="caption" id="add-participant-reason">
-                  @if (seedBlocked) {
-                    Remove the participant with the highest seed before adding a new one.
-                  } @else {
-                    Only one human player per tournament.
-                  }
-                </span>
-              }
             </div>
-          </div>
+          }
         </mat-card-content>
       </mat-card>
-      <mat-card class="panel settings-card">
-        <mat-card-header>
-          <h2 mat-card-title>Tournament Settings</h2>
-          <mat-card-subtitle>Move limits and match format.</mat-card-subtitle>
-        </mat-card-header>
+      <mat-card id="rules-panel" class="panel settings-card" [hidden]="section() !== 'rules'">
         <mat-card-content>
-          @if (!sourceId()) {
-            <section class="field-group" aria-labelledby="setup-recipe-heading">
-              <h3 class="group-heading" id="setup-recipe-heading">Recipe</h3>
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Test recipe</mat-label>
-                <mat-select [ngModel]="recipeId" (ngModelChange)="applyRecipe($event)">
-                  <mat-option value="">None (choose settings yourself)</mat-option>
-                  @for (recipe of recipes; track recipe.id) {
-                    <mat-option [value]="recipe.id">{{ recipe.label }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <p class="recipe-note" aria-live="polite">
-                @if (selectedRecipe; as recipe) {
-                  {{
-                    recipeEdited ? 'Settings changed since you chose this recipe.' : recipe.summary
-                  }}
-                } @else {
-                  Pre-fills the settings for a common test question.
-                }
-                <a [href]="recipeLink(selectedRecipe)" target="_blank" rel="noopener noreferrer"
-                  >Benchmark guide</a
-                >
-              </p>
-            </section>
-          }
           <section class="field-group" aria-labelledby="setup-moves-heading">
-            <h3 class="group-heading" id="setup-moves-heading">Moves</h3>
             <div class="toggle-row">
+              <h3 class="group-heading" id="setup-moves-heading">Moves</h3>
               <mat-slide-toggle [(ngModel)]="limitMoveTime">Limit time per move</mat-slide-toggle>
             </div>
             <div class="settings-grid moves-grid">
@@ -366,11 +395,12 @@
                 <input
                   matInput
                   type="number"
+                  required
                   min="128"
                   max="262144"
-                  step="128"
+                  step="1"
                   [(ngModel)]="maxOutputTokens"
-                />
+                /><mat-error>Enter a whole number from 128 to 262144.</mat-error>
                 <mat-hint
                   >Cut-offs pause the
                   <span class="hint-tail"
@@ -425,7 +455,7 @@
               Turn off the move time limit or enter a whole number from 10 to 3600 seconds.
             </p>
           }
-          @if (sourceId() && !rematchOutputTokensValid()) {
+          @if (sourceId() && !outputTokensValid()) {
             <p class="create-error" role="alert">
               Enter a whole output-token limit from 128 to 262144.
             </p>
@@ -756,27 +786,13 @@
       <mat-card class="panel lineup-card">
         <mat-card-header class="participants-list-head">
           <h2 mat-card-title>Tournament lineup</h2>
-          <span class="caption">
+          <span class="caption" aria-live="polite">
             <span class="num">{{ participants().length }}</span>
             {{ participants().length === 1 ? 'participant' : 'participants' }}
           </span>
         </mat-card-header>
         <mat-card-content>
-          <mat-form-field
-            appearance="outline"
-            floatLabel="always"
-            subscriptSizing="dynamic"
-            class="full-width lineup-name"
-          >
-            <mat-label>Tournament Name</mat-label>
-            <input matInput [(ngModel)]="name" placeholder="e.g. AI Chess Championship 2026" />
-          </mat-form-field>
-          @if (sourceId() && !rematchNameValid()) {
-            <p class="create-error" role="alert">
-              Use 255 characters or fewer for the tournament name.
-            </p>
-          }
-          <ul class="participant-list">
+          <ul #roster class="participant-list" aria-label="Participants">
             @for (p of participants(); track participantRowKey(p)) {
               <li class="participant-row">
                 <span class="participant-seed" [attr.aria-label]="'Seed ' + ($index + 1)">{{
@@ -816,16 +832,16 @@
                     }}</span>
                   }
                 </div>
-                @if (rematchSource()) {
-                  <button
-                    mat-icon-button
-                    type="button"
-                    (click)="editParticipant($index)"
-                    [attr.aria-label]="'Edit ' + p.playerName"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                }
+                <button
+                  class="edit-button"
+                  [disabled]="editorOpen()"
+                  mat-icon-button
+                  type="button"
+                  (click)="editParticipant($index)"
+                  [attr.aria-label]="'Edit ' + p.playerName"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
                 <button
                   #removeButton
                   mat-icon-button
@@ -833,7 +849,7 @@
                   (click)="removeParticipant($index)"
                   [attr.aria-label]="'Remove ' + p.playerName"
                 >
-                  <mat-icon>delete</mat-icon>
+                  <mat-icon>close</mat-icon>
                 </button>
               </li>
             } @empty {
@@ -958,37 +974,33 @@
                 Refresh model catalog
               </button>
             }
-            @if (editingParticipantIndex() !== null) {
-              <p class="caption" role="status">
-                Save or cancel the participant edit before creating.
-              </p>
-            }
           </mat-card-content>
         }
-        <div class="launch-footer">
-          @let ready = readiness();
-          <p class="caption launch-hint" id="launch-hint" role="status">{{ nextLaunchInput() }}</p>
+        <div class="format-summary">
+          <div>
+            <strong
+              >Best of {{ matchupBestOf }}
+              @if (finalsBestOf && finalsBestOf !== matchupBestOf) {
+                · Final {{ finalsBestOf }}
+              }
+            </strong>
+            · {{ limitMoveTime ? moveTimeout + 's per move' : 'No time limit' }}
+            <div class="caption">
+              Legal hints {{ legalMoveHints ? 'on' : 'off' }} · Fixed at creation
+            </div>
+          </div>
           <button
-            mat-flat-button
-            class="create-button"
-            (click)="create()"
-            [disabled]="!ready.canCreate"
-            [attr.aria-describedby]="nextLaunchInput() ? 'launch-hint' : null"
+            mat-button
+            type="button"
+            (click)="section.set(section() === 'rules' ? 'models' : 'rules')"
           >
-            <mat-icon>emoji_events</mat-icon>
-            <span>{{ ready.creating ? 'Creating…' : 'Create Tournament' }}</span>
+            {{ section() === 'rules' ? 'Models' : 'Rules & limits'
+            }}<mat-icon iconPositionEnd>chevron_right</mat-icon>
           </button>
-          @if (createError(); as error) {
-            <p class="create-error" role="alert">{{ error }}</p>
-          }
         </div>
-      </mat-card>
-      <mat-card class="panel confidence-panel">
-        <mat-card-header>
-          <h2 mat-card-title>Tournament Estimate</h2>
-          <mat-card-subtitle>Rough heuristic, not a quote.</mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
+        <section class="confidence-panel">
+          <h2>Tournament Estimate</h2>
+
           @if (confidenceSummary(); as summary) {
             <div class="confidence-band-row">
               <span
@@ -1004,7 +1016,7 @@
 
             <div class="confidence-grid confidence-primary">
               <div class="confidence-metric">
-                <span class="metric-label">Estimated Spend</span>
+                <span class="metric-label">Spend</span>
                 <strong>
                   @if (summary.likelyCostUsd !== null) {
                     about
@@ -1031,7 +1043,7 @@
                 </span>
               </div>
               <div class="confidence-metric">
-                <span class="metric-label">Estimated Runtime</span>
+                <span class="metric-label">Runtime</span>
                 <strong
                   >about
                   <span class="num">{{
@@ -1048,7 +1060,7 @@
                 </span>
               </div>
               <div class="confidence-metric">
-                <span class="metric-label">Projected Games</span>
+                <span class="metric-label">Games</span>
                 <strong class="num">{{ summary.likelyGames }}</strong>
                 <span
                   >{{ summary.minGames }} min · {{ summary.maxGames
@@ -1066,11 +1078,9 @@
                 <strong>{{ summary.paceLabel }}</strong>
               </div>
               <div class="confidence-metric">
-                <span class="metric-label">Pricing Coverage</span>
+                <span class="metric-label cdk-visually-hidden">Pricing Coverage</span>
                 <strong
-                  ><span class="num"
-                    >{{ summary.pricingCoverage }}/{{ summary.participantCount }}</span
-                  >
+                  ><span class="num">{{ summary.pricingCoverage }}/{{ summary.modelCount }}</span>
                   models priced</strong
                 >
               </div>
@@ -1106,7 +1116,27 @@
           } @else {
             <p class="caption confidence-empty">Estimate pending.</p>
           }
-        </mat-card-content>
+        </section>
+        <div class="launch-footer">
+          @let ready = readiness();
+          <p class="caption launch-hint" id="launch-hint" role="status">{{ nextLaunchInput() }}</p>
+          <button
+            mat-flat-button
+            class="create-button"
+            (click)="create()"
+            [disabled]="!ready.canCreate"
+            [attr.aria-describedby]="nextLaunchInput() ? 'launch-hint' : null"
+          >
+            <mat-icon>emoji_events</mat-icon>
+            <span>{{ ready.creating ? 'Creating…' : 'Create Tournament' }}</span>
+          </button>
+          @if (!sourceId()) {
+            <p class="caption start-note">Games start separately. Set a budget on the bracket.</p>
+          }
+          @if (createError(); as error) {
+            <p class="create-error" role="alert">{{ error }}</p>
+          }
+        </div>
       </mat-card>
     </aside>
   </div>

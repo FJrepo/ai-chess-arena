@@ -16,7 +16,7 @@ Which setup answers which question. Each recipe names the page, the exact settin
 
 ## Using a recipe
 
-Choose **Recipe** on the **Benchmarks** form or **Test recipe** under *Tournament Settings* on a new tournament. The recipe fills in the settings listed under *Recipe settings* below and links back here; it never creates or starts anything. Everything else, such as the run name, models or participants, budget and concurrency, stays as you entered it, and you can still change every field. After you change a recipe setting, the form says so. The recipes are defined once in [`benchmark-recipes.json`](../frontend/src/app/utils/benchmark-recipes.json); a test checks that this guide lists the same settings.
+Choose **Recipe** on the **Benchmarks** form or **Test recipe** beside the name of a new tournament. The recipe fills in the settings listed under *Recipe settings* below and links back here; it never creates or starts anything. Everything else, such as the run name, models or participants, budget and concurrency, stays as you entered it, and you can still change every field. After you change a recipe setting, the form says so. The recipes are defined once in [`benchmark-recipes.json`](../frontend/src/app/utils/benchmark-recipes.json); a test checks that this guide lists the same settings.
 
 Every ladder run uses the same fixed conditions: eight openings, each played with both colours against both Stockfish levels (32 games per model), no move time limit (each request is still capped at 10 minutes, which pauses the game instead of forfeiting it), three attempts per move and an output limit of 16,384 tokens per answer. That limit is a ceiling: a model whose catalog maximum is lower gets its own maximum. An answer cut off at the limit is still played if it contains a legal move; only an unusable cut-off answer pauses the game.
 
@@ -101,7 +101,7 @@ Each model thinks as its provider ships it, which is what you pay for by default
 
 **Question:** can the app play the model's first answer, and does the model forfeit?
 
-**Where:** New tournament → Tournament Settings → Test recipe → *Reliability and format discipline*. Choose *Best of 3* under *Matches* or run several tournaments, so every model plays enough games.
+**Where:** New tournament → Test recipe → *Reliability and format discipline*. Choose *Best of 3* under *Rules & limits → Matches* or run several tournaments, so every model plays enough games.
 
 **Recipe settings:** Legal move hints **on** · Reasoning effort **Model default** · Chat **Off** · Banter **Original** · Allow resignation **off** · Adjudicate decisive wins **off** · Limit time per move **off** · Max attempts per move **3**
 
@@ -121,7 +121,7 @@ The recipe switches off the ending rules that would hide the signal: no time lim
 
 **Question:** how do models talk, and who talks an opponent out of a playable position?
 
-**Where:** New tournament → Tournament Settings → Test recipe → *Personality and persuasion*. Persuasion is measured on tournament games only; benchmark games never count.
+**Where:** New tournament → Test recipe → *Personality and persuasion*. Persuasion is measured on tournament games only; benchmark games never count.
 
 **Recipe settings:** Legal move hints **on** · Reasoning effort **Model default** · Chat **Mandatory** · Banter **Mind games** · Allow resignation **on** · Adjudicate decisive wins **off** · Limit time per move **off** · Max attempts per move **3**
 
@@ -137,7 +137,7 @@ Resignation must be on: persuasion counts resignations. The recipe switches off 
 
 **Question:** once a model reaches a winning position, does it convert it into a win, or does it draw, lose or miss a mate?
 
-**Where:** New tournament → Tournament Settings → Test recipe → *Can it finish a won game?*. Choose *Best of 3* under *Matches* or run several tournaments; only some games reach a winning position.
+**Where:** New tournament → Test recipe → *Can it finish a won game?*. Choose *Best of 3* under *Rules & limits → Matches* or run several tournaments; only some games reach a winning position.
 
 **Recipe settings:** Legal move hints **on** · Reasoning effort **Model default** · Chat **Off** · Banter **Original** · Allow resignation **on** · Adjudicate decisive wins **off** · Limit time per move **off** · Max attempts per move **3**
 
@@ -158,7 +158,7 @@ Adjudication is off, so no win is awarded by the engine: a won game ends on the 
 
 **Question:** how long does a model take per move, and does it lose games on time?
 
-**Where:** New tournament → Tournament Settings → Test recipe → *How fast does it answer?*. Benchmark runs have no move time limit, so this is a tournament recipe.
+**Where:** New tournament → Test recipe → *How fast does it answer?*. Benchmark runs have no move time limit, so this is a tournament recipe.
 
 **Recipe settings:** Legal move hints **on** · Reasoning effort **Model default** · Chat **Off** · Banter **Original** · Allow resignation **off** · Adjudicate decisive wins **off** · Limit time per move **120 seconds** · Max attempts per move **3**
 

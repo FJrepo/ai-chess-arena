@@ -62,6 +62,30 @@ function key(input: HTMLInputElement, name: string, keyCode: number): void {
 }
 
 describe('ModelPicker', () => {
+  it('pages a large inline catalog, hands off focus and resets the page after filtering', async () => {
+    const fixture = render(Array.from({ length: 300 }, (_, i) => catalogModel('acme/m' + i)));
+    fixture.componentRef.setInput('catalog', true);
+    await settle(fixture);
+    const root: HTMLElement = fixture.nativeElement;
+    const rows = () => root.querySelectorAll<HTMLButtonElement>('.catalog .configure');
+    expect(rows()).toHaveLength(40);
+    const search = fixture.componentInstance.searchInput;
+    search.focus();
+    key(search, 'ArrowDown', 40);
+    expect(document.activeElement).toBe(rows()[0]);
+    root.querySelector<HTMLButtonElement>('.catalog > button')!.click();
+    await settle(fixture);
+    expect(rows()).toHaveLength(80);
+    expect(document.activeElement).toBe(rows()[40]);
+    fixture.componentInstance.onInput('m299');
+    await settle(fixture);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain('m299');
+    fixture.componentInstance.clear();
+    await settle(fixture);
+    expect(rows()).toHaveLength(40);
+  });
+
   it('groups the whole catalog by provider, featured providers first, newest first', () => {
     const picker = render().componentInstance;
 

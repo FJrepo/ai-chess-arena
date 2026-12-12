@@ -96,7 +96,7 @@ type SetupParticipant = Partial<Participant> & {
 };
 
 type TournamentConfidence = {
-  participantCount: number;
+  modelCount: number;
   totalSeries: number;
   minGames: number;
   likelyGames: number;
@@ -306,7 +306,7 @@ Your opponent is %s (%s).`;
   private readonly subscriptions = new Subscription();
   private sourceRequest?: Subscription;
   private createRequest?: Subscription;
-  readonly rematchNameValid = computed(
+  readonly nameValid = computed(
     () => Array.from(this.nameValue().trim()).length <= MAX_TOURNAMENT_NAME_LENGTH,
   );
   /** An enabled limit must be a whole number of seconds from 10 to 3600; a blank field is never sent. */
@@ -315,7 +315,7 @@ Your opponent is %s (%s).`;
       !this.limitMoveTime ||
       (Number.isInteger(this.moveTimeout) && this.moveTimeout >= 10 && this.moveTimeout <= 3600),
   );
-  readonly rematchOutputTokensValid = computed(
+  readonly outputTokensValid = computed(
     () =>
       Number.isInteger(this.maxOutputTokens) &&
       this.maxOutputTokens >= 128 &&
@@ -382,6 +382,11 @@ Your opponent is %s (%s).`;
   matchupBestOf: Tournament['matchupBestOf'] = 1;
   finalsBestOf: Tournament['finalsBestOf'] = null;
 
+  readonly section = signal<'models' | 'rules'>('models');
+  readonly editorOpen = signal(false);
+  readonly addedIds = computed(
+    () => new Set(this.participants().flatMap((p) => (p.modelId ? [p.modelId] : []))),
+  );
   readonly editingParticipantIndex = signal<number | null>(null);
   newPlayerName = '';
   newControlType: Participant['controlType'] = 'AI';
@@ -404,6 +409,10 @@ Your opponent is %s (%s).`;
   @ViewChild('rematchCatalogRetry', { read: ElementRef })
   private rematchCatalogRetry?: ElementRef<HTMLButtonElement>;
   @ViewChild(ModelPicker) private modelPicker?: ModelPicker;
+  @ViewChild('customizeButton', { read: ElementRef })
+  private customizeButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('modelsButton') private modelsButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('roster') private roster?: ElementRef<HTMLUListElement>;
 
   @ViewChild('setupAside') private setupAside!: ElementRef<HTMLElement>;
   readonly asideSticky = signal(false);
@@ -925,6 +934,8 @@ Your opponent is %s (%s).`;
   }
 
   reloadModels(event: Event, fromRematch = false): void {
+    // The catalog status and error controls live in Models, including on a rematch retry.
+    if (fromRematch) this.section.set('models');
     const injector = this.injector;
     const origin = event.currentTarget;
     if (!injector || !(origin instanceof HTMLElement)) {
@@ -972,6 +983,54 @@ Your opponent is %s (%s).`;
     if (model) {
       this.newPlayerName = model.name;
     }
+  }
+
+  private nextName(model: OpenRouterModelOption): string {
+    const names = new Set(this.participants().map((p) => p.playerName));
+    let name = model.name;
+    for (let i = 2; names.has(name); i++) name = `${model.name} ${i}`;
+    return name;
+  }
+
+  quickAdd(model: OpenRouterModelOption): void {
+    if (this.editorOpen() || this.creating() || (this.sourceId() && !this.rematchSeedAvailable()))
+      return;
+    this.newPlayerName = this.nextName(model);
+    this.onModelChanged(model.id);
+    this.addParticipant();
+  }
+
+  configurePlayer(model?: OpenRouterModelOption, human = false): void {
+    if (this.editorOpen()) return;
+    this.newControlType = human ? 'HUMAN' : 'AI';
+    if (model) {
+      this.newPlayerName = this.nextName(model);
+      this.onModelChanged(model.id);
+    }
+    this.openEditor();
+  }
+
+  private openEditor(): void {
+    this.section.set('models');
+    this.editorOpen.set(true);
+    if (this.injector)
+      afterNextRender(
+        () => {
+          if (this.editorOpen() && this.section() === 'models') {
+            (this.newModelId
+              ? this.participantName?.nativeElement
+              : this.participantEntryTarget()
+            )?.focus();
+          }
+        },
+        { injector: this.injector },
+      );
+  }
+
+  cancelPlayer(): void {
+    this.resetParticipantForm();
+    if (this.injector)
+      afterNextRender(() => this.participantEntryTarget()?.focus(), { injector: this.injector });
   }
 
   onModelChosen(modelId: string): void {
@@ -1073,18 +1132,26 @@ Your opponent is %s (%s).`;
 
     this.resetParticipantForm();
     if (this.injector) {
-      // A human entry switches back to the model form when the view updates.
-      afterNextRender(() => moveFocus(this.participantEntryTarget()), {
-        injector: this.injector,
-      });
+      // Keep new entries visible without scrolling the whole page or stealing focus from Add.
+      afterNextRender(
+        () => {
+          const roster = this.roster?.nativeElement;
+          if (roster && editing === null) roster.scrollTop = roster.scrollHeight;
+          moveFocus(this.participantEntryTarget());
+        },
+        {
+          injector: this.injector,
+        },
+      );
     }
   }
 
   private participantEntryTarget(): HTMLElement | undefined {
+    if (this.section() === 'rules') return this.modelsButton?.nativeElement;
     if (this.modelPicker && !this.modelPicker.disabled()) {
       return this.modelPicker.searchInput;
     }
-    return this.participantName?.nativeElement;
+    return this.participantName?.nativeElement ?? this.customizeButton?.nativeElement;
   }
 
   editParticipant(index: number): void {
@@ -1096,10 +1163,11 @@ Your opponent is %s (%s).`;
     this.newReasoningEffort = participant.reasoningEffort ?? null;
     this.newCustomInstructions = participant.customInstructions ?? '';
     this.showParticipantInstructions = !!participant.customInstructions;
-    this.participantName?.nativeElement.focus();
+    this.openEditor();
   }
 
   resetParticipantForm(): void {
+    this.editorOpen.set(false);
     this.editingParticipantIndex.set(null);
     this.newPlayerName = '';
     this.newControlType = 'AI';
@@ -1145,6 +1213,9 @@ Your opponent is %s (%s).`;
         named &&
         participantsOk &&
         !creating &&
+        !this.editorOpen() &&
+        this.nameValid() &&
+        this.outputTokensValid() &&
         this.rematchReady() &&
         this.openingValid() &&
         this.moveTimeoutValid() &&
@@ -1154,6 +1225,12 @@ Your opponent is %s (%s).`;
 
   readonly nextLaunchInput = computed(() => {
     const { count, named } = this.readiness();
+    if (this.editorOpen()) return 'Save or cancel the participant in Models first.';
+    if (!this.moveTimeoutValid() || this.validMaxAttempts() === null || !this.outputTokensValid())
+      return 'Check the move limits in Rules & limits.';
+    if (this.sourceId() && !this.validRunSettings())
+      return 'Check the auto-run limits in Rules & limits.';
+    if (!this.openingValid()) return 'Check the opening in Rules & limits.';
     if (count === 0) return 'Add your first participant.';
     if (count === 1) return 'Add a second participant.';
     if (!named) return 'Enter a tournament name.';
@@ -1164,9 +1241,6 @@ Your opponent is %s (%s).`;
     const hasModels = this.participants().some((p) => p.controlType === 'AI');
     return (
       this.rematchSource() !== null &&
-      this.rematchNameValid() &&
-      this.rematchOutputTokensValid() &&
-      this.editingParticipantIndex() === null &&
       (!hasModels ||
         (!this.modelsLoading() && !this.modelsError() && !this.unavailableModels().length)) &&
       this.validRunSettings() &&
@@ -1180,7 +1254,7 @@ Your opponent is %s (%s).`;
   private pendingSubmission: { key: string; requestId: string } | null = null;
 
   create() {
-    if (this.sourceId() && !this.readiness().canCreate) return;
+    if (this.editorOpen() || (this.sourceId() && !this.readiness().canCreate)) return;
     const source = this.rematchSource();
     const submit = () => {
       if (!this.subscriptions.closed && this.rematchSource() === source) this.createWithKey();
@@ -1193,6 +1267,9 @@ Your opponent is %s (%s).`;
     const maxAttempts = this.validMaxAttempts();
     if (
       this.creating() ||
+      this.editorOpen() ||
+      !this.outputTokensValid() ||
+      !this.nameValid() ||
       !this.openingValid() ||
       !this.moveTimeoutValid() ||
       maxAttempts === null ||
@@ -1341,9 +1418,10 @@ Your opponent is %s (%s).`;
       maxRuntimeMinutes = null;
     }
 
-    const participantsWithPricing = this.participants()
+    const models = this.participants().filter((p) => p.controlType !== 'HUMAN');
+    const participantsWithPricing = models
       .map((participant) => {
-        if (participant.controlType !== 'AI' || !this.sourceId()) return participant;
+        if (!this.sourceId()) return participant;
         const model = this.models().find((option) => option.id === participant.modelId);
         return {
           ...participant,
@@ -1398,7 +1476,7 @@ Your opponent is %s (%s).`;
           : 'Good fit for a first pass or low-risk validation run.';
 
     return {
-      participantCount,
+      modelCount: models.length,
       totalSeries,
       minGames,
       likelyGames,
@@ -1431,10 +1509,6 @@ Your opponent is %s (%s).`;
       return `${hours}h`;
     }
     return `${hours}h ${remainder}m`;
-  }
-
-  pricingCoverageLabel(summary: TournamentConfidence): string {
-    return `${summary.pricingCoverage}/${summary.participantCount} models priced`;
   }
 
   private winsRequired(bestOf: number): number {

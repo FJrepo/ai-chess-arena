@@ -8,9 +8,6 @@
     var(--mat-sys-surface-container-low)
   );
   --setup-line: color-mix(in srgb, var(--mat-sys-outline-variant) 80%, transparent);
-  // A soft lift on the pale light page only.
-  --setup-card-shadow: 0 2px 10px
-    light-dark(color-mix(in srgb, var(--mat-sys-shadow) 7%, transparent), transparent);
   --setup-inset-bg: light-dark(
     var(--mat-sys-surface-container-low),
     var(--mat-sys-surface-container)
@@ -36,24 +33,27 @@
   display: block;
 }
 
+.tournament-setup {
+  gap: var(--app-space-4);
+  @include mat.form-field-density(-3);
+}
 .setup-hero {
-  padding: var(--app-space-2) var(--app-space-4);
-
-  .page-title-block {
-    gap: var(--app-space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 25%));
+  align-items: center;
+  gap: var(--app-space-4);
+  mat-form-field {
+    width: 100%;
+    min-width: 0;
   }
-
-  .page-kicker {
-    font-size: var(--app-text-secondary-size);
-  }
-
   .page-title {
-    font-size: var(--mat-sys-title-large-size);
-    line-height: var(--mat-sys-title-large-line-height);
+    font-size: var(--mat-sys-headline-medium-size);
   }
-
-  .page-subtitle {
-    color: var(--setup-caption);
+  .page-title-block {
+    overflow-wrap: anywhere;
+  }
+  &:not(:has(.recipe-field)) {
+    grid-template-columns: minmax(0, 1fr) 35%;
   }
 }
 
@@ -62,41 +62,63 @@
   gap: var(--app-space-4);
   align-items: start;
 }
-
 .setup-main,
 .setup-aside {
-  display: contents;
+  min-width: 0;
 }
-
+.setup-main {
+  background: var(--setup-card-bg);
+  border: 1px solid var(--setup-line);
+  border-radius: var(--app-surface-radius-md);
+  box-shadow: var(--app-card-shadow);
+  .panel {
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .panel[hidden] {
+    display: none;
+  }
+}
+.section-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  padding: 0 var(--app-space-4);
+  border-bottom: 1px solid var(--setup-line);
+  [role='group'] {
+    display: flex;
+    gap: var(--app-page-gap);
+    margin-right: auto;
+  }
+  [aria-pressed] {
+    cursor: pointer;
+    padding: var(--app-space-3) 0;
+    border: none;
+    border-bottom: var(--app-space-1) solid transparent;
+    background: none;
+    color: var(--setup-caption);
+    font: var(--mat-sys-title-medium);
+    font-family: var(--app-font-heading);
+    font-weight: 700;
+    &[aria-pressed='true'] {
+      color: var(--mat-sys-primary);
+      border-color: currentColor;
+    }
+  }
+}
+.editor-title {
+  margin: var(--app-space-4) var(--app-space-4) var(--app-space-2);
+  font-size: var(--mat-sys-title-medium-size);
+}
 @media (min-width: 1200px) {
   .setup-layout {
-    grid-template-columns: minmax(0, 1fr) clamp(360px, 28vw, 460px);
+    grid-template-columns: minmax(0, 1fr) clamp(420px, 35%, 480px);
   }
-
-  .setup-main {
-    display: grid;
-    gap: var(--app-space-4);
-    min-width: 0;
-  }
-
-  // Both cards use their natural height and the page scrolls as a whole.
-  .setup-aside {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .setup-aside > .panel {
-    flex: none;
-  }
-
-  // Only stick when the measured column fits between the toolbar and bottom gap.
   .setup-aside.aside-sticky {
     position: sticky;
   }
 }
-
 // ----- Cards and type scale -----
 
 .panel {
@@ -108,18 +130,7 @@
     )
   );
   border: 1px solid var(--setup-line);
-  box-shadow: var(--setup-card-shadow);
-
-  mat-card-header {
-    flex: none;
-    padding: var(--app-space-3) var(--app-space-4) 0;
-  }
-
-  mat-card-subtitle {
-    margin-top: 4px;
-    font: var(--mat-sys-body-medium);
-    color: var(--setup-caption);
-  }
+  box-shadow: var(--app-card-shadow);
 
   // The first floating label sits on the field's outline, so the header gets real space.
   mat-card-content {
@@ -181,13 +192,12 @@ mat-hint,
   margin: 0;
   font-size: var(--mat-sys-title-small-size);
   line-height: var(--mat-sys-title-small-line-height);
-  letter-spacing: var(--mat-sys-title-small-tracking);
 }
 
 // Inset surfaces inside the cards.
 .rules-preview,
 .participant-seed,
-.confidence-primary .confidence-metric {
+.confidence-panel {
   border: 1px solid var(--setup-line);
   border-radius: 12px;
   background: var(--setup-inset-bg);
@@ -198,11 +208,7 @@ mat-hint,
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--app-space-1) var(--app-space-3);
-
-  .caption {
-    white-space: nowrap;
-  }
+  gap: var(--app-space-2);
 }
 
 .field-group,
@@ -216,6 +222,10 @@ mat-hint,
   padding-top: var(--app-space-3);
   margin-top: var(--app-space-1);
 
+  &:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
   & + .field-group {
     margin-top: var(--app-space-3);
   }
@@ -241,7 +251,7 @@ mat-hint,
 }
 
 .toggle-row {
-  min-height: 40px;
+  justify-content: space-between;
 }
 
 .move-timeout-field {
@@ -269,9 +279,9 @@ mat-hint,
 }
 
 .advanced-prompt {
-  margin-top: 14px;
+  margin-top: var(--app-space-2);
   border-top: 1px solid var(--setup-line);
-  padding-top: 14px;
+  padding-top: var(--app-space-2);
 }
 
 .advanced-summary {
@@ -301,6 +311,9 @@ mat-hint,
   gap: 8px 16px;
 }
 
+.chat-mode-row mat-form-field {
+  width: 13rem;
+}
 .chat-mode-toggle {
   flex: none;
   --mat-button-toggle-height: var(--app-segmented-height);
@@ -311,7 +324,7 @@ mat-hint,
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-top: 9px;
+  margin-top: var(--app-space-1);
 }
 
 .resignation-toggle {
@@ -320,7 +333,7 @@ mat-hint,
 
 .chat-mode-hint,
 .resignation-hint {
-  flex: 1 1 260px;
+  flex: 1 1 210px;
   min-width: 0;
 }
 
@@ -383,7 +396,7 @@ mat-hint,
 }
 
 .model-picker {
-  margin-bottom: var(--app-space-4);
+  margin-top: var(--app-space-2);
 }
 
 .model-details-card {
@@ -410,12 +423,10 @@ mat-hint,
   );
 }
 
-.lineup-name {
-  // Room for the floating label below the header, also when the count wraps under the title.
-  margin: var(--app-space-3) 0 var(--app-space-2);
-}
-
 .participant-list {
+  max-height: clamp(11rem, calc(100dvh - 37.5rem), 26rem);
+  overflow: auto;
+  scrollbar-width: thin;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -423,7 +434,8 @@ mat-hint,
 
 .participant-row {
   display: grid;
-  grid-template-columns: 28px 24px minmax(0, 1fr) auto;
+  grid-template-columns: 24px 24px minmax(0, 1fr) auto auto;
+  min-height: calc(var(--app-segmented-height) + var(--app-space-3));
   align-items: center;
   column-gap: 8px;
 
@@ -453,6 +465,7 @@ mat-hint,
   font: var(--mat-sys-label-large);
 }
 
+.edit-button,
 .remove-button {
   @include mat.icon-button-overrides(
     (
@@ -465,8 +478,7 @@ mat-hint,
   padding: 4px;
 }
 
-.lineup-card,
-.confidence-panel {
+.lineup-card {
   mat-card-header {
     padding: 8px 16px 0;
   }
@@ -480,7 +492,27 @@ mat-hint,
   padding: 14px 4px;
 }
 
-// ----- Preview column -----
+.format-summary {
+  margin: 0 var(--app-space-4);
+  padding: var(--app-space-2) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--setup-line);
+  font: var(--mat-sys-body-medium);
+}
+.confidence-panel {
+  margin: 0 var(--app-space-4) var(--app-space-2);
+  padding: var(--app-space-3);
+  h2 {
+    margin: 0 0 var(--app-space-1);
+    font-size: var(--mat-sys-title-medium-size);
+  }
+}
+.start-note {
+  margin: var(--app-space-1) 0 0;
+  text-align: center;
+}
 
 .confidence-band-row {
   gap: 12px;
@@ -511,6 +543,7 @@ mat-hint,
 
 .confidence-primary {
   display: grid;
+  grid-template-columns: 1fr 1.15fr 0.85fr;
   gap: var(--app-space-2);
 }
 
@@ -529,30 +562,32 @@ mat-hint,
 
 .metric-label {
   font: var(--mat-sys-label-large);
+  font-size: var(--app-text-secondary-size);
   color: var(--setup-caption);
 }
 
 .confidence-primary .confidence-metric {
-  padding: var(--app-space-1) var(--app-space-2);
-
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  align-content: start;
   .num {
-    font-size: var(--mat-sys-headline-small-size);
-    line-height: var(--mat-sys-headline-small-line-height);
-  }
-
-  > span:last-child {
-    grid-column: 1 / -1;
+    font-size: var(--mat-sys-title-medium-size);
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
-
 .confidence-secondary {
-  display: grid;
-  gap: var(--app-space-2);
-  margin-top: var(--app-space-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--app-space-1);
+  margin-top: var(--app-space-2);
+  .confidence-metric {
+    gap: var(--app-space-1);
+  }
 }
-
 .confidence-assumptions {
-  margin-top: var(--app-space-3);
+  margin-top: var(--app-space-2);
   border-top: var(--app-rule-width) solid var(--setup-line);
   padding-top: var(--app-space-2);
 
@@ -617,7 +652,7 @@ mat-hint,
   }
 
   .matches-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: 1fr 1fr 0.85fr 1.15fr;
   }
 }
 
