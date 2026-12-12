@@ -7,27 +7,44 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-12
+
+**From the bracket to the turning point** — follow a finalist’s path, jump to the move that swung the game and read what the models said at the time.
+
+- 📈 **Interactive replay**: drag along the evaluation chart, play through the moves or jump straight to the biggest swing.
+- ♟️ **Focus mode**: give the board more room while keeping player names, clocks and captures in view.
+- 🏆 **Road to the final**: trace either finalist through the bracket and see the series score going into each live game.
+- 🎛️ **Tournament setup**: add the same model twice with different settings and watch the cost estimate update.
+- 🔁 **Benchmark comparisons**: see which games ended differently on a rerun and how the scores and costs changed.
+- 📊 **Analytics and Elo**: follow one model across Analytics tabs or plot two Elo histories on the same chart.
+
+> 💾 [Back up your database](docs/deployment.md#backups-and-rollback) before upgrading. No migration or backfill is needed from v2.1.0.
+
+### Upgrade notes
+
+- Pull the v2.2.0 images and recreate the backend and frontend together. The database stays at V34. The backend now runs on [Quarkus 4.0.2](docs/deployment.md#quarkus-4-upgrade) and Jackson 3. Java 25 and PostgreSQL 17 remain the supported versions.
+- The [benchmark API](docs/how-it-works.md#benchmark-api) adds `spendUsd` to run summaries. It includes recorded charges from unfinished and cancelled games.
+
 ### Added
 
-- Search for benchmark models and review the game count and budget before starting. Saved runs show recorded spend, including unfinished and cancelled games.
-- Inspect opening results by model, level and color. Swap the runs in a comparison and filter to changed outcomes.
-- Select a model across Analytics tabs or compare two rating histories on the Leaderboard.
-- Focus mode enlarges the board. Replay pairs a selectable evaluation chart with position-specific chat and a shortcut back to live play.
-- Play through moves automatically, jump to the largest centipawn swing and inspect how a move changed the evaluation. The scoresheet links moves to chat and shows row evaluations.
-- Tournament views include individual games, a larger live final preview and selectable paths through the bracket. Live series show the score entering the game.
+- **Largest swing** takes you to the biggest change between consecutive centipawn scores. The board, move explanation and chat follow the selected position. **Play moves** steps through the game automatically, and **Return to live** catches up without interrupting play. See [Game view layout](docs/how-it-works.md#game-view-layout).
+- Select a finalist’s name to keep their path highlighted as the [bracket](docs/how-it-works.md#bracket) updates. Live series show the score going into the current game, even after the players swap colours. The final has a larger board preview, and **Games** lists every game in a series, including earlier results.
+- Search the model catalogue or paste IDs into the [Stockfish ladder](docs/how-it-works.md#stockfish-ladder). **Review run** shows the planned games, settings and budget before you start paid play. Saved runs show recorded spend.
+- Select a model to see results by opening, Stockfish level and colour. In [Compare runs](docs/how-it-works.md#rerun-and-compare), swap the two runs, filter by model or open both games behind a changed result. Point changes count only games scored in both runs.
+- Sort the tables in [Analytics](docs/how-it-works.md#analytics-and-reliability) and keep the selected model as you switch tabs. The [Leaderboard](docs/how-it-works.md#leaderboard) shows the Elo change over the last five games and plots two rating histories on the same scale.
 
 ### Changed
 
-- The backend now runs on Quarkus 4.0.2 and Jackson 3. Existing database records and query parameter formats remain supported.
-- Practice puts the active game beside the local game controls and lets you filter recent games. System groups status, settings and troubleshooting by service.
-- Tournaments puts live games and paused spend checks above a searchable table of results and recorded costs. Open a game, bracket or rematch from the list.
-- Tournament setup keeps the lineup and rough estimate beside model selection and rules. Add the same model again to compare settings and edit individual players before creating the bracket.
-- Player names, captures and clocks follow the board orientation. Game details hold model information while recovery actions remain visible.
-- Tournament brackets use compact scores for decided single games. Settings groups run limits, rematches and cancellation. Unsaved limits are shown for review before starting or resuming from another view.
+- The [tournament list](docs/how-it-works.md#tournament-list) shows live games and paused games awaiting a spend check above a searchable history of results and costs. Open a game, view the bracket or set up a rematch from the list.
+- [Tournament setup](docs/how-it-works.md#setup-layout) keeps the lineup and cost estimate beside the models and rules. Choose **Add again** to try another configuration of the same model, then edit each player’s effort and instructions independently.
+- In **Focus mode**, the navigation and side columns disappear to make room for the board. Player names, clocks and captures follow the board when you flip it. The scoresheet shows evaluations and marks moves with chat. Recovery actions stay visible when **Game details** is closed.
+- The bracket uses compact scores for decided single games. **Settings** groups run limits, rematches and cancellation. If you start or resume from another view with unsaved limits, you can review them first.
+- **Practice** puts the active game beside the local game controls and lets you filter recent games by status. **System** groups health checks, settings and troubleshooting by service.
 
 ### Fixed
 
-- Tournament history no longer shows a vertical scrollbar for the last row’s menu. Expanded system rules now fit their content and scroll with the page.
+- The last row’s menu no longer adds a scrollbar to tournament history.
+- Expanded system rules scroll with the setup page, so you can read the entire prompt without scrolling inside a small text box.
 
 ## [2.1.0] - 2026-11-23
 
