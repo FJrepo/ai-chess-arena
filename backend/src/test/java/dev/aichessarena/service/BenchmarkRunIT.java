@@ -622,7 +622,8 @@ class BenchmarkRunIT {
         given().get("/api/benchmarks/{id}", id).then().statusCode(200)
                 .body("run.status", equalTo("CANCELLED")).body("spendUsd", equalTo(0.12f));
         given().get("/api/benchmarks").then().statusCode(200)
-                .body("find { it.id == '" + id + "' }.status", equalTo("CANCELLED"));
+                .body("find { it.id == '" + id + "' }.status", equalTo("CANCELLED"))
+                .body("find { it.id == '" + id + "' }.spendUsd", equalTo(0.12f));
         given().post("/api/benchmarks/{id}/cancel", id).then().statusCode(409);
         given().contentType("application/json").body("{}").post("/api/benchmarks/{id}/resume", id).then().statusCode(409);
         QuarkusTransaction.requiringNew().run(() -> {

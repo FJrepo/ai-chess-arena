@@ -1,10 +1,11 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { ChessboardComponent } from '../../components/chessboard/chessboard';
+import { lastNotation } from '../../utils/last-notation';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
 import type { Game } from '../../models/tournament.model';
@@ -20,7 +21,7 @@ import { ApiService } from '../../services/api.service';
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule,
+    ChessboardComponent,
     RouterLink,
   ],
   templateUrl: './practice.html',
@@ -36,6 +37,21 @@ export class Practice {
   readonly createError = signal<string | null>(null);
   side: 'WHITE' | 'BLACK' = 'WHITE';
   elo: number | null = 1500;
+
+  readonly lastNotation = lastNotation;
+  readonly filters = ['All games', 'Paused', 'Completed'] as const;
+  readonly filter = signal<(typeof this.filters)[number]>('All games');
+  readonly featured = computed(() => this.games()?.find((g) => g.status === 'IN_PROGRESS'));
+  readonly recent = computed(() =>
+    (this.games() ?? []).filter(
+      (g) =>
+        g !== this.featured() &&
+        (this.filter() === 'All games' ||
+          (this.filter() === 'Paused'
+            ? g.status === 'PAUSED'
+            : g.status === 'COMPLETED' || g.status === 'FORFEIT')),
+    ),
+  );
 
   validElo(): boolean {
     return this.elo != null && Number.isInteger(this.elo) && this.elo >= 1320 && this.elo <= 3190;

@@ -1,8 +1,8 @@
-<div class="leaderboard-page desktop-page">
-  <header class="leaderboard-header">
-    <div>
+<div class="leaderboard-page desktop-page arena-page">
+  <header class="arena-head">
+    <div class="arena-actions">
       <h1>Leaderboard</h1>
-      <p>Which model plays best here? All tournaments, all time.</p>
+      <span class="arena-note">All tournaments · All time</span>
     </div>
     <button mat-stroked-button (click)="refresh()" [disabled]="loading()">
       <mat-icon>refresh</mat-icon>
@@ -10,65 +10,57 @@
     </button>
   </header>
 
-  <mat-card class="leaderboard-card">
-    <mat-card-content>
-      @let data = response();
-      @if (data) {
-        @if (data.models[0]; as leader) {
-          <section class="leader-summary" aria-labelledby="leader-heading">
-            <div class="leader-identity">
-              <h2 id="leader-heading">Current leader</h2>
-              <div class="model-name">
-                <app-provider-logo [modelId]="leader.modelId.replace('~', '')" [size]="24" />
-                <strong>{{ leader.displayName }}</strong>
-              </div>
+  <div class="arena-stack">
+    @let data = response();
+    @if (data) {
+      @if (data.models[0]; as leader) {
+        <section class="leader-summary arena-panel arena-line" aria-labelledby="leader-heading">
+          <div class="leader-identity">
+            <h2 id="leader-heading">Current leader</h2>
+            <div class="model-name">
+              <app-provider-logo [modelId]="leader.modelId.replace('~', '')" [size]="24" />
+              <strong>{{ leader.displayName }}</strong>
             </div>
-            <dl class="leader-stats">
-              <div class="leader-elo">
-                <dt>Elo</dt>
-                <dd>
-                  <span class="num">{{ leader.rating }}</span>
-                  @if (leader.provisional) {
-                    <span class="badge provisional">Provisional</span>
-                  }
-                </dd>
-              </div>
-              <div>
-                <dt>W–D–L</dt>
-                <dd class="num">{{ leader.wins }}–{{ leader.draws }}–{{ leader.losses }}</dd>
-              </div>
-              <div>
-                <dt>Games rated</dt>
-                <dd class="num">{{ leader.games }}</dd>
-              </div>
-            </dl>
-          </section>
-        } @else {
-          <p class="empty-state">
-            No rated models for these filters. Change the filters or finish a model-vs-model game.
-          </p>
-        }
+          </div>
+          <dl class="leader-stats">
+            <div class="leader-elo">
+              <dt>Elo</dt>
+              <dd>
+                <span class="num">{{ leader.rating }}</span>
+                @if (leader.provisional) {
+                  <span class="badge provisional">Provisional</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>W–D–L</dt>
+              <dd class="num">{{ leader.wins }}–{{ leader.draws }}–{{ leader.losses }}</dd>
+            </div>
+            <div>
+              <dt>Games rated</dt>
+              <dd class="num">{{ leader.games }}</dd>
+            </div>
+          </dl>
+        </section>
+      } @else {
+        <p class="empty-state">
+          No rated models for these filters. Change the filters or finish a model-vs-model game.
+        </p>
       }
-      <div class="controls">
-        <mat-slide-toggle
-          [checked]="includeForfeits()"
-          (change)="setIncludeForfeits($event.checked)"
-        >
-          Include forfeits
-        </mat-slide-toggle>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Legal move hints</mat-label>
-          <mat-select
-            [value]="legalMoveHints()"
-            (selectionChange)="setLegalMoveHints($event.value)"
-          >
-            <mat-option value="all">On or off</mat-option>
-            <mat-option [value]="true">On only</mat-option>
-            <mat-option [value]="false">Off only</mat-option>
-          </mat-select>
-        </mat-form-field>
-        <a mat-button routerLink="/analytics">Move quality &amp; reliability</a>
-      </div>
+    }
+    <div class="controls arena-actions arena-fields">
+      <mat-slide-toggle [checked]="includeForfeits()" (change)="setIncludeForfeits($event.checked)">
+        Include forfeits
+      </mat-slide-toggle>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Legal move hints</mat-label>
+        <mat-select [value]="legalMoveHints()" (selectionChange)="setLegalMoveHints($event.value)">
+          <mat-option value="all">On or off</mat-option>
+          <mat-option [value]="true">On only</mat-option>
+          <mat-option [value]="false">Off only</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <a mat-button routerLink="/analytics">Analytics</a>
       <details class="rating-rules">
         <summary>How ratings work</summary>
         <p class="explanation">
@@ -83,117 +75,236 @@
           }
         </p>
       </details>
+    </div>
 
-      @if (loading()) {
-        <div class="state" role="status">
-          <mat-spinner diameter="28" />
-          Loading leaderboard…
-        </div>
-      } @else if (error()) {
-        <p class="state" role="alert">Could not load the leaderboard. Use Refresh to try again.</p>
-      } @else if (data && data.models.length) {
-        <div class="table-wrap">
-          <table>
-            <caption>
-              <div class="table-meta">
-                <span>
-                  <span class="num">{{ data.gamesCount }}</span>
-                  rated {{ data.gamesCount === 1 ? 'game' : 'games' }} ·
-                  {{ data.includeForfeits ? 'Including forfeits' : 'Excluding forfeits' }}
-                  · Legal move hints
-                  {{ legalMoveHints() === 'all' ? 'on or off' : legalMoveHints() ? 'on' : 'off' }}
-                </span>
-                <span class="provisional-legend">
-                  <span class="badge" aria-hidden="true">P</span>
-                  Provisional: fewer than <span class="num">{{ provisionalGames }}</span> rated
-                  games
-                </span>
-              </div>
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" class="rank">Rank</th>
-                <th scope="col" class="model">Model</th>
-                <th scope="col" class="numeric-heading">Elo</th>
-                <th scope="col" class="numeric-heading">W / D / L</th>
-                <th scope="col" class="numeric-heading">Games</th>
-                <th scope="col" class="numeric-heading" title="Losses by this model's own forfeits">
-                  Forfeits
-                </th>
-                <th scope="col">Last played</th>
-                <th scope="col" class="trend">
-                  Recent form
-                  <button
-                    type="button"
-                    class="trend-help"
-                    aria-label="About recent form"
-                    matTooltip="Last 50 rated results, with each sparkline scaled independently."
-                  >
-                    ?
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of data.models; track row.modelId; let index = $index) {
+    @if (loading()) {
+      <div class="state" role="status">
+        <mat-spinner diameter="28" />
+        Loading leaderboard…
+      </div>
+    } @else if (error()) {
+      <p class="state" role="alert">Could not load the leaderboard. Use Refresh to try again.</p>
+    } @else if (data && data.models.length) {
+      <div class="arena-grid">
+        <section class="arena-panel">
+          <div class="arena-cap">
+            <h2>Standings</h2>
+            <span class="arena-note">Rank follows Elo · Last 5 shows the change in Elo</span>
+          </div>
+          <div class="arena-scroll">
+            <table class="arena-table">
+              <caption>
+                <div class="table-meta">
+                  <span>
+                    <span class="num">{{ data.gamesCount }}</span>
+                    rated {{ data.gamesCount === 1 ? 'game' : 'games' }} ·
+                    {{ data.includeForfeits ? 'Including forfeits' : 'Excluding forfeits' }}
+                    · Legal move hints
+                    {{ legalMoveHints() === 'all' ? 'on or off' : legalMoveHints() ? 'on' : 'off' }}
+                  </span>
+                  <span class="provisional-legend">
+                    <span class="badge" aria-hidden="true">P</span>
+                    Provisional: fewer than <span class="num">{{ provisionalGames }}</span> rated
+                    games
+                  </span>
+                </div>
+              </caption>
+              <thead>
                 <tr>
-                  <td class="rank num">{{ index + 1 }}</td>
-                  <th scope="row" class="model">
-                    <div class="model-name">
-                      <app-provider-logo [modelId]="row.modelId.replace('~', '')" />
-                      <span>{{ row.displayName }}</span>
-                      @if (row.provisional) {
-                        <span class="badge provisional">
-                          <span aria-hidden="true">P</span>
-                          <span class="cdk-visually-hidden">Provisional</span>
-                        </span>
-                      }
-                    </div>
-                    <span class="model-id">{{ row.modelId }}</span>
-                    <span class="model-id">{{ effortLabel(row.reasoningEffort) }}</span>
-                    @if (row.alias) {
-                      <span
-                        class="badge alias"
-                        title="Moving alias; results may span model versions"
-                        >Latest alias</span
-                      >
-                    }
+                  <th scope="col" class="rank">Rank</th>
+                  <th scope="col" class="model">Model</th>
+                  @for (field of sortFields; track field.key) {
+                    <th
+                      scope="col"
+                      class="num"
+                      [attr.aria-sort]="
+                        sort().key !== field.key
+                          ? null
+                          : sort().ascending
+                            ? 'ascending'
+                            : 'descending'
+                      "
+                    >
+                      <button class="arena-sort" (click)="order(field.key)">
+                        {{ field.label }}
+                        <span aria-hidden="true">{{
+                          sort().key !== field.key ? '↕' : sort().ascending ? '↑' : '↓'
+                        }}</span>
+                      </button>
+                    </th>
+                  }
+                  <th scope="col" class="num">W / D / L</th>
+                  <th scope="col" class="trend">
+                    Recent form
+                    <button
+                      type="button"
+                      class="trend-help"
+                      aria-label="About recent form"
+                      matTooltip="Last 50 rated results, with each sparkline scaled independently."
+                    >
+                      ?
+                    </button>
                   </th>
-                  <td class="num rating">{{ row.rating }}</td>
-                  <td class="num record">{{ row.wins }} / {{ row.draws }} / {{ row.losses }}</td>
-                  <td class="num">{{ row.games }}</td>
-                  <td class="num">{{ row.forfeits }}</td>
-                  <td class="last-played">{{ row.lastPlayed | date: 'MMM d, y' }}</td>
-                  <td class="trend">
-                    @if (row.ratingHistory.length > 0) {
-                      <svg
-                        viewBox="0 0 100 28"
-                        role="img"
-                        [attr.aria-label]="
-                          row.ratingHistory.length === 1
-                            ? row.displayName +
-                              ': one rated game, Elo ' +
-                              row.ratingHistory[0].rating
-                            : row.displayName + ': recent ratings ending at ' + row.rating
-                        "
-                      >
-                        @if (row.ratingHistory.length === 1) {
-                          <circle cx="50" cy="14" r="3" />
-                        } @else {
-                          <polyline [attr.points]="sparklinePoints(row.ratingHistory)" />
-                        }
-                      </svg>
-                    } @else {
-                      <span aria-hidden="true">—</span>
-                      <span class="cdk-visually-hidden">No rating history</span>
-                    }
-                  </td>
                 </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.modelId) {
+                  <tr
+                    class="pick-row"
+                    [class.selected]="row === primary()"
+                    (click)="select(row.modelId)"
+                  >
+                    <td class="rank num">{{ row.rank }}</td>
+                    <th scope="row" class="model">
+                      <button
+                        class="arena-pick"
+                        [attr.aria-pressed]="row === primary()"
+                        (click)="$event.stopPropagation(); select(row.modelId)"
+                      >
+                        <app-provider-logo [modelId]="row.modelId.replace('~', '')" />
+                        <span>{{ row.displayName }}</span>
+                        @if (row.provisional) {
+                          <span class="badge provisional">
+                            <span aria-hidden="true">P</span>
+                            <span class="cdk-visually-hidden">Provisional</span>
+                          </span>
+                        }
+                      </button>
+                      <span class="model-id" [title]="row.modelId">{{ row.modelId }}</span>
+                      <span class="model-id"
+                        >{{ row.games }} games · {{ effortLabel(row.reasoningEffort) }}</span
+                      >
+                      @if (row.alias) {
+                        <span
+                          class="badge alias"
+                          title="Moving alias; results may span model versions"
+                          >Latest alias</span
+                        >
+                      }
+                    </th>
+                    <td class="num rating">{{ row.rating }}</td>
+                    <td class="num">
+                      {{ row.change === null ? '—' : (row.change > 0 ? '+' : '') + row.change }}
+                    </td>
+                    <td class="num">
+                      {{ row.winRate !== null ? (row.winRate * 100).toFixed(0) + '%' : '—' }}
+                    </td>
+                    <td class="num">{{ row.forfeits }}</td>
+                    <td class="num record">{{ row.wins }} / {{ row.draws }} / {{ row.losses }}</td>
+                    <td class="trend">
+                      <span class="last-played">{{ row.lastPlayed | date: 'MMM d, y' }}</span>
+                      @if (row.ratingHistory.length > 0) {
+                        <svg
+                          viewBox="0 0 100 28"
+                          role="img"
+                          [attr.aria-label]="
+                            row.ratingHistory.length === 1
+                              ? row.displayName +
+                                ': one rated game, Elo ' +
+                                row.ratingHistory[0].rating
+                              : row.displayName + ': recent ratings ending at ' + row.rating
+                          "
+                        >
+                          @if (row.ratingHistory.length === 1) {
+                            <circle cx="50" cy="14" r="3" />
+                          } @else {
+                            <polyline [attr.points]="sparklinePoints(row.ratingHistory)" />
+                          }
+                        </svg>
+                      } @else {
+                        <span aria-hidden="true">—</span>
+                        <span class="cdk-visually-hidden">No rating history</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        @if (primary(); as current) {
+          <aside class="arena-panel arena-detail">
+            <div class="arena-cap">
+              <h2>Elo history</h2>
+              <strong class="num">{{ current.rating }}</strong>
+            </div>
+            <div class="arena-stack arena-pad">
+              <strong>{{ current.displayName }}</strong>
+              @if (secondary(); as other) {
+                <label class="arena-line"
+                  >Compare with
+                  <select [ngModel]="other.modelId" (ngModelChange)="opponentId.set($event)">
+                    @for (m of alternatives(); track m.modelId) {
+                      <option [value]="m.modelId">{{ m.displayName }}</option>
+                    }
+                  </select></label
+                >
               }
-            </tbody>
-          </table>
-        </div>
-      }
-    </mat-card-content>
-  </mat-card>
+              @let graph = chart();
+              <div class="arena-line legend">
+                @for (series of graph.series; track series.model.modelId; let i = $index) {
+                  <span [class.alt]="i === 1"
+                    >{{ series.model.displayName }} · {{ series.model.rating }}
+                    @if (!series.dots.length) {
+                      · No rating history
+                    }
+                  </span>
+                }
+              </div>
+              @if (graph.series.some((s) => s.dots.length)) {
+                <svg
+                  class="history"
+                  viewBox="0 0 400 225"
+                  role="img"
+                  aria-label="Recent Elo ratings, latest game on the right"
+                >
+                  @for (tick of graph.ticks; track tick.label) {
+                    <text x="0" [attr.y]="tick.y + 4">{{ tick.label }}</text>
+                    <path [attr.d]="'M48 ' + tick.y + 'H378'" [class.start]="tick.label === 1500" />
+                  }
+                  @for (series of graph.series; track series.model.modelId; let i = $index) {
+                    <g [class.alt]="i === 1">
+                      <polyline [attr.points]="series.points" />
+                      @for (dot of series.dots; track dot.ago) {
+                        <circle [attr.cx]="dot.x" [attr.cy]="dot.y" r="3">
+                          <title>
+                            {{ series.model.displayName }} · {{ dot.ago }} games ago ·
+                            {{ dot.rating }} Elo
+                          </title>
+                        </circle>
+                      }
+                    </g>
+                  }
+                  <text x="48" y="221">{{ graph.intervals }} games ago</text>
+                  <text x="378" y="221" text-anchor="end">Latest</text>
+                </svg>
+              } @else {
+                <p>No rating history</p>
+              }
+              @if (secondary(); as other) {
+                @let delta = current.rating - other.rating;
+                <div class="arena-line">
+                  Current difference <b class="num">{{ delta > 0 ? '+' : '' }}{{ delta }} Elo</b>
+                </div>
+              }
+              <details>
+                <summary>Recent games</summary>
+                @for (game of current.ratingHistory.slice(-20).reverse(); track game.gameId) {
+                  <div class="arena-kv">
+                    <a [routerLink]="['/games', game.gameId]">{{
+                      game.completedAt | date: 'medium'
+                    }}</a><span class="num">{{ game.rating }}</span>
+                  </div>
+                }
+              </details>
+            </div>
+            <div class="arena-foot">
+              Each line follows that model’s rated games, aligned at the latest result. Select a row
+              to compare.
+            </div>
+          </aside>
+        }
+      </div>
+    }
+  </div>
 </div>

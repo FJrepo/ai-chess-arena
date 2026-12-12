@@ -1,0 +1,317 @@
+@if (selected(); as current) {
+  <div class="arena-grid">
+    <section class="arena-panel">
+      <div class="arena-cap">
+        <h2>{{ title() }}</h2>
+        @if (tab() === 'behaviour') {
+          <div class="arena-options" role="group" aria-label="Message scope">
+            <button
+              class="arena-pill"
+              [attr.aria-pressed]="!mandatory()"
+              (click)="mandatory.set(false)"
+            >
+              Optional
+            </button>
+            <button
+              class="arena-pill"
+              [attr.aria-pressed]="mandatory()"
+              (click)="mandatory.set(true)"
+            >
+              Mandatory
+            </button>
+          </div>
+        } @else if (tab() === 'cost') {
+          <div class="arena-options">
+            <button class="arena-pill" [attr.aria-pressed]="!cache()" (click)="setCache(false)">
+              Reliability
+            </button>
+            <button class="arena-pill" [attr.aria-pressed]="cache()" (click)="setCache(true)">
+              Prompt cache
+            </button>
+          </div>
+        } @else {
+          <span class="arena-note"
+            >{{ rows().length }} {{ rows().length === 1 ? 'model' : 'models' }} · Select a row</span
+          >
+        }
+      </div>
+      <div class="arena-scroll">
+        <table class="arena-table" [attr.aria-label]="title()">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              @for (col of columns(); track col.label; let i = $index) {
+                @let active = ordering().column === i;
+                <th
+                  scope="col"
+                  class="num"
+                  [attr.aria-sort]="active ? (ordering().asc ? 'ascending' : 'descending') : null"
+                >
+                  <button class="arena-sort" (click)="order(i)">
+                    {{ col.label }}
+                    <span aria-hidden="true">{{
+                      active ? (ordering().asc ? '↑' : '↓') : '↕'
+                    }}</span>
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of sorted(); track r.modelId) {
+              <tr
+                class="pick-row"
+                [class.selected]="current === r"
+                (click)="selectedId.set(r.modelId)"
+              >
+                <th scope="row">
+                  <button
+                    class="arena-pick"
+                    [attr.aria-pressed]="current === r"
+                    (click)="$event.stopPropagation(); selectedId.set(r.modelId)"
+                    [title]="r.modelId"
+                  >
+                    <app-provider-logo [modelId]="r.modelId.replace('~', '')" [size]="22" />
+                    <span
+                      >{{ r.modelId
+                      }}<span class="arena-note"
+                        >{{ r.gamesPlayed }} {{ r.gamesPlayed === 1 ? 'game' : 'games' }} ·
+                        {{ effort(r.reasoning?.effort) }}</span
+                      >
+                      @if (r.insufficientData) {
+                        <span class="arena-flag warn">Low sample</span>
+                      }
+                    </span>
+                  </button>
+                </th>
+                @for (col of columns(); track col.label; let i = $index) {
+                  @let value = col.value(r);
+                  <td class="num">
+                    @if (value !== null && value !== undefined) {
+                      @if (!r.insufficientData && leaders()[i] === value) {
+                        <span class="best" title="Best in column"
+                          ><span aria-hidden="true">◆</span
+                          ><span class="cdk-visually-hidden">Best in column</span></span
+                        >
+                      }
+                      {{ col.text ? col.text(r) : number(value) }}
+                      @if (col.meter) {
+                        <div class="arena-meter" aria-hidden="true">
+                          <i
+                            [class.alt]="tab() === 'quality'"
+                            [style.width.%]="(100 * value) / maxBar()"
+                          ></i>
+                        </div>
+                      }
+                    } @else {
+                      n/a
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="arena-foot">
+        @switch (tab()) {
+          @case ('overview') {
+            ◆ Best in column among models with enough data. Latency is mean time per move.
+          }
+          @case ('quality') {
+            Lower average centipawn loss (ACPL) is better. Conversion counts games reaching 90%
+            winning chances.
+          }
+          @case ('behaviour') {
+            Chat mode changes the first three metrics. Resignations cover all chat modes.
+          }
+          @case ('cost') {
+            Finished model games only. Operational spend also includes unfinished games.
+          }
+        }
+      </div>
+    </section>
+    <aside class="arena-detail arena-panel" aria-live="polite">
+      <div class="arena-cap">
+        <div class="arena-actions">
+          <app-provider-logo [modelId]="current.modelId.replace('~', '')" [size]="26" /><strong>{{
+            current.modelId
+          }}</strong>
+        </div>
+        <span class="arena-note"
+          >{{ effort(current.reasoning?.effort) }} · {{ current.gamesPlayed }}
+          {{ current.gamesPlayed === 1 ? 'game' : 'games' }}</span
+        >
+      </div>
+      <div class="arena-pad">
+        @switch (tab()) {
+          @case ('overview') {
+            <span class="arena-note">Win rate</span>
+            <strong class="value num">{{ percent(current.winRate) }}</strong>
+            <div class="arena-meter">
+              <i [style.width.%]="100 * current.winRate"></i
+              ><i class="draw" [style.width.%]="100 * current.drawRate"></i>
+            </div>
+            <div class="arena-line arena-note">
+              <span>{{ current.wins }} wins</span><span>{{ current.draws }} draws</span
+              ><span>{{ current.losses }} losses</span>
+            </div>
+            <hr />
+            <div class="arena-kv">
+              As White <span class="num">{{ current.whiteWins }} / {{ current.whiteGames }}</span>
+            </div>
+            <div class="arena-meter">
+              <i [style.width.%]="current.whiteGames ? current.whiteWinRate * 100 : 0"></i>
+            </div>
+            <div class="arena-kv">
+              As Black <span class="num">{{ current.blackWins }} / {{ current.blackGames }}</span>
+            </div>
+            <div class="arena-meter">
+              <i
+                class="alt"
+                [style.width.%]="current.blackGames ? current.blackWinRate * 100 : 0"
+              ></i>
+            </div>
+            <hr />
+            <div class="arena-kv">
+              First-try legal <span class="num">{{ percent(current.firstTryLegalRate) }}</span>
+            </div>
+            <div class="arena-kv">
+              Forfeits <span class="num">{{ current.forfeits }}</span>
+            </div>
+            <div class="arena-kv">
+              Total spend
+              <span class="num">{{
+                money(current.pricingAvailable ? current.totalCostUsd : null)
+              }}</span>
+            </div>
+            <div class="arena-kv">
+              Mean reasoning tokens
+              <span class="num">{{ number(current.reasoning?.averageTokens, 1) }}</span>
+            </div>
+          }
+          @case ('quality') {
+            <span class="arena-note">Average centipawn loss</span>
+            <div class="arena-line">
+              <strong class="value num"
+                >{{ number(current.averageCentipawnLoss) }}
+                {{
+                  current.averageCentipawnLoss !== null &&
+                  current.averageCentipawnLoss !== undefined
+                    ? 'cp'
+                    : ''
+                }}</strong
+              ><span class="arena-note">{{ number(current.analyzedMoves) }} judged moves</span>
+            </div>
+            @for (error of errors(); track error.label) {
+              <div class="arena-kv">
+                {{ error.label }}<span class="num">{{ number(error.n) }}</span>
+              </div>
+              <div class="arena-meter"><i class="alt" [style.width.%]="error.width"></i></div>
+            }
+            <hr />
+            @let c = current.conversion;
+            <div class="arena-kv">
+              <strong>Conversion</strong
+              ><span class="num">{{ ratio(c?.converted, c?.winningPositionsReached) }}</span>
+            </div>
+            <div class="arena-kv">
+              Lost or drawn <span class="num">{{ number(c?.thrownAway) }}</span>
+            </div>
+            <div class="arena-kv">
+              Adjudicated wins <span class="num">{{ number(c?.adjudicatedWins) }}</span>
+            </div>
+            <div class="arena-kv">
+              Missed mates <span class="num">{{ number(c?.missedMates) }}</span>
+            </div>
+          }
+          @case ('behaviour') {
+            @let chat = mandatory() ? current.mandatoryChat : current.optionalChat;
+            <span class="arena-note">Talk rate · {{ mandatory() ? 'Mandatory' : 'Optional' }}</span>
+            <div class="arena-line">
+              <strong class="value num">{{ percent(talk(chat)) }}</strong><span class="arena-note"
+                >{{ ratio(chat?.messages, chat?.moves) }} moves</span
+              >
+            </div>
+            @for (
+              item of [
+                { label: 'Optional', value: current.optionalChat },
+                { label: 'Mandatory', value: current.mandatoryChat },
+              ];
+              track item.label
+            ) {
+              <div class="arena-kv">
+                {{ item.label }} <span class="num">{{ percent(talk(item.value)) }}</span>
+              </div>
+              <div class="arena-meter">
+                <i class="alt" [style.width.%]="100 * (talk(item.value) ?? 0)"></i>
+              </div>
+            }
+            <hr />
+            <strong>Persuasion</strong>
+            <p class="arena-note">Playable positions conceded / evaluated resignations</p>
+            @for (
+              item of [
+                {
+                  label: 'As persuader · Mind games',
+                  value: current.persuasion?.asPersuaderMindGames,
+                },
+                {
+                  label: 'As persuader · Other tones',
+                  value: current.persuasion?.asPersuaderOtherLevels,
+                },
+                { label: 'As persuaded', value: current.persuasion?.asPersuaded },
+              ];
+              track item.label
+            ) {
+              <div class="arena-kv">
+                {{ item.label }}
+                @if (item.value?.resignations && item.value?.lowSample) {
+                  <span class="arena-flag warn">Low sample</span>
+                }
+                <span class="num">{{ ratio(item.value?.talkedOut, item.value?.evaluated) }}</span>
+              </div>
+            }
+          }
+          @case ('cost') {
+            <span class="arena-note">Recorded spend · Finished games</span>
+            <strong class="value num">{{
+              money(current.pricingAvailable ? current.totalCostUsd : null)
+            }}</strong>
+            <div class="arena-kv">
+              Per win
+              <span class="num">{{
+                money(current.pricingAvailable ? current.costPerWinUsd : null)
+              }}</span>
+            </div>
+            <div class="arena-kv">
+              Per move
+              <span class="num">{{
+                money(current.pricingAvailable ? current.averageCostPerMoveUsd : null)
+              }}</span>
+            </div>
+            <div class="arena-kv">
+              Mean response <span class="num">{{ time(current.averageResponseTimeMs) }}</span>
+            </div>
+            <div class="arena-kv">
+              Reliability <span>{{ current.reliabilityBand }}</span>
+            </div>
+            @if (health(); as h) {
+              @if (!h.tournamentId) {
+                <hr />
+                <strong>Other spend in this window</strong>
+                <div class="arena-kv">
+                  Benchmarks <span class="num">{{ money(h.benchmarkCostUsd) }}</span>
+                </div>
+                <div class="arena-kv">
+                  Practice <span class="num">{{ money(h.practiceCostUsd) }}</span>
+                </div>
+                <p class="arena-note">Included in the overall spend above.</p>
+              }
+            }
+          }
+        }
+      </div>
+    </aside>
+  </div>
+}

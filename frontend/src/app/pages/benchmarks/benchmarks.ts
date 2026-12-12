@@ -9,6 +9,10 @@ import {
 import {
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  viewChild,
   LOCALE_ID,
   WritableSignal,
   computed,
@@ -27,6 +31,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, finalize, startWith, switchMap } from 'rxjs';
 import type {
   BenchmarkColor,
+  BenchmarkComparison,
   BenchmarkGame,
   BenchmarkModelResult,
   BenchmarkPair,
@@ -37,6 +42,10 @@ import type {
   CreateBenchmarkRequest,
   RerunBenchmarkRequest,
 } from '../../models/benchmark.model';
+import { ProviderLogoComponent } from '../../components/provider-logo/provider-logo';
+import { OpenRouterModelOption } from '../../models/openrouter.model';
+import { Subscription } from 'rxjs';
+import { BenchmarkGrid, outcome } from './benchmark-grid';
 import { ApiService } from '../../services/api.service';
 import {
   BENCHMARK_RECIPES,
@@ -46,7 +55,7 @@ import {
 } from '../../utils/benchmark-recipes';
 import { REASONING_EFFORTS, reasoningEffortLabel } from '../../utils/reasoning-effort';
 import { newRequestId } from '../../utils/request-id';
-import { gameStatusLabel, resultReasonLabel } from '../../utils/status-labels';
+import { resultReasonLabel } from '../../utils/status-labels';
 import { canonicalBudget, isBudgetDecimal } from '../../utils/tournament-budget';
 
 const pendingSubmissionsKey = 'benchmark-pending-submissions';
@@ -57,6 +66,8 @@ const noHintsSuffix = '-no-hints';
 @Component({
   selector: 'app-benchmarks',
   imports: [
+    ProviderLogoComponent,
+    BenchmarkGrid,
     CurrencyPipe,
     DatePipe,
     DecimalPipe,
@@ -126,6 +137,62 @@ export class Benchmarks {
       ) ?? false,
   );
 
+  readonly catalog = signal<OpenRouterModelOption[]>([]);
+  readonly catalogQuery = signal('');
+  readonly manual = signal(false);
+  readonly visibleModels = computed(() => {
+    const query = this.catalogQuery().trim().toLowerCase();
+    return this.catalog()
+      .filter((m) => (m.name + ' ' + m.id).toLowerCase().includes(query))
+      .slice(0, 6);
+  });
+  readonly savedStatus = signal('');
+  readonly saved = computed(
+    () =>
+      this.runs()?.filter((run) => !this.savedStatus() || run.status === this.savedStatus()) ?? [],
+  );
+  readonly recentComparison = signal<BenchmarkComparison | null>(null);
+  private recentRequest?: Subscription;
+  readonly review = signal<Omit<CreateBenchmarkRequest, 'clientRequestId'> | null>(null);
+  get allocation() {
+    const settings = this.runSettings(this.budget.trim(), this.concurrency);
+    return settings && !this.modelError
+      ? this.formatSpend(Number(settings.budgetUsd) / (this.modelIds.length * 32), 4)
+      : null;
+  }
+  toggleModel(id: string) {
+    const ids = this.modelIds;
+    if (!ids.includes(id) && ids.length >= 8) return;
+    this.modelsText = (ids.includes(id) ? ids.filter((m) => m !== id) : [...ids, id]).join('\n');
+  }
+  removeModel(index: number) {
+    this.modelsText = this.modelIds.filter((_, i) => i !== index).join('\n');
+  }
+  clearDraft() {
+    this.name = this.modelsText = this.budget = this.recipeId = '';
+    this.catalogQuery.set('');
+    this.legalMoveHints = true;
+    this.lowerStrength = 1500;
+    this.higherStrength = 2000;
+    this.reasoningEffort = 'default';
+    this.chatMode = 'OFF';
+    this.concurrency = 2;
+    this.actionError.set('');
+  }
+  private loadLatestComparison(saved: BenchmarkSummary[]) {
+    this.recentRequest?.unsubscribe();
+    this.recentComparison.set(null);
+    const latest = saved.find((r) => r.rerunOf && r.status === 'FINISHED');
+    if (!latest?.rerunOf) return;
+    this.recentRequest = this.api
+      .compareBenchmarks(latest.rerunOf, latest.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (r) => this.recentComparison.set(r),
+        error: () => this.recentComparison.set(null),
+      });
+  }
+
   name = '';
   modelsText = '';
   lowerStrength: number | null = 1500;
@@ -153,6 +220,17 @@ export class Benchmarks {
         switchMap((params) => {
           const id = params.get('id');
           this.runId.set(id);
+          this.review.set(null);
+          this.recentRequest?.unsubscribe();
+          if (!id && !this.catalog().length) {
+            this.api
+              .getModels({ featuredOnly: false, limit: 0 })
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe({
+                next: (response) => this.catalog.set(response.data ?? []),
+                error: () => this.manual.set(true),
+              });
+          }
           this.report.set(null);
           this.actionError.set('');
           this.rerunOpen.set(false);
@@ -178,8 +256,10 @@ export class Benchmarks {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((data) => {
-        if (Array.isArray(data)) this.runs.set(data);
-        else this.showReport(data, this.report() == null);
+        if (Array.isArray(data)) {
+          this.runs.set(data);
+          this.loadLatestComparison(data);
+        } else this.showReport(data, this.report() == null);
       });
   }
 
@@ -322,8 +402,27 @@ export class Benchmarks {
     this.unprotectedStart.set(null);
   }
 
-  create(): void {
+  private readonly injector = inject(Injector);
+  private readonly createHeading = viewChild<ElementRef<HTMLElement>>('createHeading');
+  private readonly reviewButton = viewChild('reviewButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+
+  backToDraft(): void {
+    this.review.set(null);
+    afterNextRender(() => this.reviewButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  reviewDraft(): void {
     if (this.busy() || this.needsReloadConfirmation()) return;
+    this.review.set(this.validatedDraft());
+    if (this.review())
+      afterNextRender(() => this.createHeading()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+  }
+
+  private validatedDraft(): Omit<CreateBenchmarkRequest, 'clientRequestId'> | null {
     this.actionError.set('');
     const name = this.name.trim();
     const low = this.lowerStrength;
@@ -347,29 +446,43 @@ export class Benchmarks {
         chatMode: this.chatMode,
         runSettings: settings,
       };
-      const fingerprint = JSON.stringify(details);
-      const pendingId = this.pendingSubmissions().get(fingerprint);
-      const clientRequestId = pendingId ?? newRequestId();
-      const clearPending = () =>
-        this.clearPendingRequest(this.pendingSubmissions, pendingSubmissionsKey, fingerprint);
-      const submit = () =>
-        this.submitCreation(
-          this.api.createBenchmark({ ...details, clientRequestId }),
-          clearPending,
-          (id) => void this.router.navigate(['/benchmarks', id]),
-          clearPending,
-        );
-      if (pendingId) {
-        submit();
-      } else {
-        this.startWithPendingRequest(
-          this.pendingSubmissions,
-          pendingSubmissionsKey,
-          fingerprint,
-          clientRequestId,
-          submit,
-        );
-      }
+      return details;
+    }
+    return null;
+  }
+
+  create(): void {
+    if (this.runId() || this.busy() || this.needsReloadConfirmation()) return;
+    const reviewed = this.review();
+    const details = this.validatedDraft();
+    this.review.set(null);
+    if (!details) return;
+    const fingerprint = JSON.stringify(details);
+    if (!reviewed || JSON.stringify(reviewed) !== fingerprint) {
+      this.actionError.set('Review the current settings before starting.');
+      return;
+    }
+    const pendingId = this.pendingSubmissions().get(fingerprint);
+    const clientRequestId = pendingId ?? newRequestId();
+    const clearPending = () =>
+      this.clearPendingRequest(this.pendingSubmissions, pendingSubmissionsKey, fingerprint);
+    const submit = () =>
+      this.submitCreation(
+        this.api.createBenchmark({ ...details, clientRequestId }),
+        clearPending,
+        (id) => void this.router.navigate(['/benchmarks', id]),
+        clearPending,
+      );
+    if (pendingId) {
+      submit();
+    } else {
+      this.startWithPendingRequest(
+        this.pendingSubmissions,
+        pendingSubmissionsKey,
+        fingerprint,
+        clientRequestId,
+        submit,
+      );
     }
   }
 
@@ -632,10 +745,6 @@ export class Benchmarks {
   }
 
   gameLabel(game: BenchmarkGame): string {
-    if (game.result === 'DRAW') return 'Draw';
-    if (game.result === `${game.color}_FORFEIT`) return 'Forfeit loss';
-    if (game.result?.includes('FORFEIT')) return 'Win by forfeit';
-    if (game.result) return game.result === `${game.color}_WINS` ? 'Win' : 'Loss';
-    return gameStatusLabel(game.status);
+    return outcome(game).label;
   }
 }

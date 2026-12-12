@@ -87,6 +87,7 @@ const run: BenchmarkRun = {
 
 function setup(id?: string) {
   const api = {
+    getModels: vi.fn(() => of({ data: [] })),
     listBenchmarks: vi.fn(() => of([run.run])),
     getBenchmark: vi.fn(() => of(run)),
     createBenchmark: vi.fn<(request: CreateBenchmarkRequest) => Observable<BenchmarkRun>>(() =>
@@ -146,6 +147,71 @@ describe('Benchmarks', () => {
   beforeEach(() => sessionStorage.clear());
   afterEach(() => sessionStorage.clear());
 
+  it('moves focus to the paid warning and back to the draft submitter without a POST', async () => {
+    const { fixture, component, api } = setup();
+    fillCreateForm(component);
+    component.runs.set([{ ...run.run, spendUsd: 0 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const review = page.querySelector<HTMLButtonElement>('.create-form button[type=submit]')!;
+    review.focus();
+    review.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(page.querySelector('#create-heading'));
+    expect(document.activeElement?.getAttribute('aria-describedby')).toBe('paid-warning');
+    clickButton(page, 'Back to draft');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(review);
+    expect(api.createBenchmark).not.toHaveBeenCalled();
+    expect(page.querySelector('.saved-table time')?.textContent).not.toContain('recorded');
+    expect(page.querySelector('.saved-table')?.textContent).toContain('$0.00 recorded');
+  });
+
+  it('only posts a reviewed, unchanged paid request and validates pasted IDs', () => {
+    const { component, api } = setup();
+    fillCreateForm(component);
+    component.toggleModel('fixture/second');
+    component.reviewDraft();
+    expect(component.review()?.modelIds).toEqual(['fixture/model', 'fixture/second']);
+    expect(api.createBenchmark).not.toHaveBeenCalled();
+    component.budget = '2';
+    component.create();
+    expect(api.createBenchmark).not.toHaveBeenCalled();
+    expect(component.actionError()).toContain('Review');
+    component.modelsText = 'fixture/a fixture/a';
+    component.reviewDraft();
+    expect(component.review()).toBeNull();
+    component.removeModel(1);
+    component.reviewDraft();
+    component.create();
+    expect(api.createBenchmark).toHaveBeenCalledOnce();
+  });
+
+  it('distinguishes paused, forfeited, scored and absent games in the opening grid', () => {
+    const { fixture, component } = setup(run.run.id);
+    fixture.detectChanges();
+    const grid = fixture.nativeElement.querySelector('.matrix');
+    expect(grid.querySelector('a[href="/games/white-game"]').textContent.trim()).toBe('1');
+    const paused = grid.querySelector('a[href="/games/black-game"]');
+    expect(paused.getAttribute('aria-label')).toContain('Budget reached');
+    expect(paused.textContent.trim()).toBe('Ⅱ');
+    expect(grid.querySelector('tbody td:last-child').textContent.trim()).toBe('1 / 1');
+    expect(grid.querySelectorAll('tbody a')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.facts').textContent).toContain('1 / 4');
+    const updated = structuredClone(run);
+    Object.assign(updated.models[0].pairs[0].games[1], {
+      status: 'FORFEIT',
+      result: 'BLACK_FORFEIT',
+    });
+    component.report.set(updated);
+    fixture.detectChanges();
+    expect(grid.querySelector('a[href="/games/black-game"]').textContent.trim()).toBe('F');
+    expect(grid.querySelector('tbody td:last-child').textContent.trim()).toBe('1 / 2');
+  });
+
   it('validates the create form and starts a run with exact budget and chosen models', () => {
     const { component, api, navigate } = setup();
     api.createBenchmark.mockImplementationOnce(({ clientRequestId, ...details }) => {
@@ -157,15 +223,18 @@ describe('Benchmarks', () => {
     component.name = 'Opening comparison';
     component.modelsText = 'fixture/one\nfixture/one';
     component.budget = '.50';
+    component.reviewDraft();
     component.create();
     expect(component.actionError()).toContain('different');
     component.modelsText = 'fixture/one\nfixture/two';
     component.higherStrength = 1500.5;
+    component.reviewDraft();
     component.create();
     expect(component.actionError()).toContain('whole-number targets');
     expect(api.createBenchmark).not.toHaveBeenCalled();
     component.higherStrength = 2200;
     component.chatMode = 'MANDATORY';
+    component.reviewDraft();
     component.create();
     expect(api.createBenchmark).toHaveBeenCalledWith({
       clientRequestId: expect.any(String),
@@ -196,6 +265,7 @@ describe('Benchmarks', () => {
       component.applyRecipe(recipe.id);
       expect(api.createBenchmark).not.toHaveBeenCalled();
       expect(component.recipeEdited).toBe(false);
+      component.reviewDraft();
       component.create();
       expect(api.createBenchmark).toHaveBeenCalledExactlyOnceWith({
         clientRequestId: expect.any(String),
@@ -213,7 +283,7 @@ describe('Benchmarks', () => {
     const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(
       MatSelectHarness.with({ selector: '[name="recipe"]' }),
     );
-    expect(await select.getValueText()).toBe('None (choose settings yourself)');
+    expect(await select.getValueText()).toBe('Custom settings');
     await select.open();
     await select.clickOptions({ text: 'Board understanding' });
     fixture.detectChanges();
@@ -243,6 +313,7 @@ describe('Benchmarks', () => {
     component.applyRecipe('');
     expect(component.recipeEdited).toBe(false);
     expect(component.reasoningEffort).toBe('high');
+    component.reviewDraft();
     component.create();
     expect(api.createBenchmark).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -260,7 +331,9 @@ describe('Benchmarks', () => {
     component.modelsText = '~anthropic/claude-sonnet-latest';
     component.budget = '1';
     api.createBenchmark.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    component.reviewDraft();
     component.create();
+    component.reviewDraft();
     component.create();
     expect(api.createBenchmark).toHaveBeenCalledTimes(2);
     const first = api.createBenchmark.mock.calls[0][0];
@@ -270,6 +343,7 @@ describe('Benchmarks', () => {
     });
     expect(api.createBenchmark.mock.calls[1][0]).toEqual(first);
     component.budget = '2';
+    component.reviewDraft();
     component.create();
     expect(api.createBenchmark.mock.calls[2][0]).not.toMatchObject({
       clientRequestId: first.clientRequestId,
@@ -282,6 +356,7 @@ describe('Benchmarks', () => {
       const { component, fixture, api, navigate } = setup();
       api.createBenchmark.mockReturnValueOnce(throwError(() => ({ status })));
       fillCreateForm(component);
+      component.reviewDraft();
       component.create();
       const first = api.createBenchmark.mock.calls[0][0];
       fixture.destroy();
@@ -292,6 +367,7 @@ describe('Benchmarks', () => {
         'A benchmark creation may already be in progress',
       );
       fillCreateForm(reloaded.componentInstance, '1.00');
+      reloaded.componentInstance.reviewDraft();
       reloaded.componentInstance.create();
       expect(api.createBenchmark.mock.calls[1][0]).toEqual(first);
       expect(navigate).toHaveBeenCalledWith(['/benchmarks', run.run.id]);
@@ -303,6 +379,7 @@ describe('Benchmarks', () => {
         'A benchmark creation may already be in progress',
       );
       fillCreateForm(afterSuccess.componentInstance);
+      afterSuccess.componentInstance.reviewDraft();
       afterSuccess.componentInstance.create();
       expect(api.createBenchmark.mock.calls[2][0].clientRequestId).not.toBe(first.clientRequestId);
     },
@@ -312,6 +389,7 @@ describe('Benchmarks', () => {
     const { component, fixture, api } = setup();
     api.createBenchmark.mockReturnValueOnce(new Subject<BenchmarkRun>());
     fillCreateForm(component);
+    component.reviewDraft();
     component.create();
     const firstId = api.createBenchmark.mock.calls[0][0].clientRequestId;
     fixture.destroy();
@@ -319,6 +397,7 @@ describe('Benchmarks', () => {
     const reloaded = TestBed.createComponent(Benchmarks);
     fillCreateForm(reloaded.componentInstance);
     api.createBenchmark.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    reloaded.componentInstance.reviewDraft();
     reloaded.componentInstance.create();
     expect(api.createBenchmark.mock.calls[1][0].clientRequestId).toBe(firstId);
     reloaded.destroy();
@@ -329,6 +408,7 @@ describe('Benchmarks', () => {
       'A benchmark creation may already be in progress',
     );
     fillCreateForm(afterRejection.componentInstance);
+    afterRejection.componentInstance.reviewDraft();
     afterRejection.componentInstance.create();
     expect(api.createBenchmark.mock.calls[2][0].clientRequestId).not.toBe(firstId);
   });
@@ -337,15 +417,18 @@ describe('Benchmarks', () => {
     const { component, fixture, api } = setup();
     api.createBenchmark.mockReturnValueOnce(throwError(() => ({ status: 0 })));
     fillCreateForm(component);
+    component.reviewDraft();
     component.create();
     const firstId = api.createBenchmark.mock.calls[0][0].clientRequestId;
     fillCreateForm(component, '2');
+    component.reviewDraft();
     component.create();
     expect(api.createBenchmark.mock.calls[1][0].clientRequestId).not.toBe(firstId);
     fixture.destroy();
 
     const reloaded = TestBed.createComponent(Benchmarks);
     fillCreateForm(reloaded.componentInstance);
+    reloaded.componentInstance.reviewDraft();
     reloaded.componentInstance.create();
     expect(api.createBenchmark.mock.calls[2][0].clientRequestId).toBe(firstId);
   });
@@ -359,6 +442,7 @@ describe('Benchmarks', () => {
       const { component, fixture, api, navigate } = setup();
       api.createBenchmark.mockReturnValueOnce(throwError(() => ({ status: 0 })));
       fillCreateForm(component);
+      component.reviewDraft();
       component.create();
       expect(api.createBenchmark).not.toHaveBeenCalled();
       fixture.detectChanges();
@@ -368,6 +452,7 @@ describe('Benchmarks', () => {
       clickButton(fixture.nativeElement, 'Start anyway');
       expect(api.createBenchmark).toHaveBeenCalledTimes(1);
       expect(api.createBenchmark.mock.calls[0][0].clientRequestId).toBe(pendingId);
+      component.reviewDraft();
       component.create();
       expect(api.createBenchmark).toHaveBeenCalledTimes(2);
       expect(api.createBenchmark.mock.calls[1][0]).toEqual(api.createBenchmark.mock.calls[0][0]);
@@ -422,7 +507,7 @@ describe('Benchmarks', () => {
     const { fixture } = setup(run.run.id);
     const page: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
-    clickButton(page, 'Rerun');
+    clickButton(page, 'Review rerun');
     fixture.detectChanges();
 
     const disclosure = page.querySelector('details:has([id="rerun-unchanged-summary"])');
@@ -437,7 +522,7 @@ describe('Benchmarks', () => {
     const { fixture } = setup(run.run.id);
     const page: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
-    clickButton(page, 'Rerun');
+    clickButton(page, 'Review rerun');
     fixture.detectChanges();
 
     const submit = page.querySelector('button[form="rerun-form"]');
@@ -459,7 +544,7 @@ describe('Benchmarks', () => {
     });
     try {
       fixture.detectChanges();
-      clickButton(page, 'Rerun');
+      clickButton(page, 'Review rerun');
       fixture.detectChanges();
       await fixture.whenStable();
       if (budget !== null) {
@@ -509,7 +594,7 @@ describe('Benchmarks', () => {
       api.rerunBenchmark.mockReturnValue(throwError(() => ({ status: 0 })));
       const page: HTMLElement = fixture.nativeElement;
       fixture.detectChanges();
-      clickButton(page, 'Rerun');
+      clickButton(page, 'Review rerun');
       fixture.detectChanges();
       clickButton(page, 'Create and start rerun');
       expect(api.rerunBenchmark).not.toHaveBeenCalled();
@@ -543,7 +628,7 @@ describe('Benchmarks', () => {
       const reloaded = TestBed.createComponent(Benchmarks);
       const nextPage: HTMLElement = reloaded.nativeElement;
       reloaded.detectChanges();
-      clickButton(nextPage, 'Rerun');
+      clickButton(nextPage, 'Review rerun');
       reloaded.detectChanges();
       clickButton(nextPage, 'Create and start rerun');
       reloaded.detectChanges();
@@ -561,7 +646,7 @@ describe('Benchmarks', () => {
       const { fixture, api, navigate } = setup(run.run.id);
       fixture.detectChanges();
       const page: HTMLElement = fixture.nativeElement;
-      clickButton(page, 'Rerun');
+      clickButton(page, 'Review rerun');
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
@@ -591,7 +676,7 @@ describe('Benchmarks', () => {
       const reloaded = TestBed.createComponent(Benchmarks);
       reloaded.detectChanges();
       const nextPage: HTMLElement = reloaded.nativeElement;
-      clickButton(nextPage, 'Rerun');
+      clickButton(nextPage, 'Review rerun');
       reloaded.detectChanges();
       expect(nextPage.textContent).toContain('A rerun may already have been created');
       expect(nextPage.textContent).not.toContain('Create and start rerun');
@@ -639,8 +724,12 @@ describe('Benchmarks', () => {
     expect(page.textContent).toContain('1 / 1');
     expect(page.textContent).toContain('Incomplete');
     expect(page.textContent).toContain('$1.01');
-    expect(page.querySelector('a[href="/games/white-game"]')?.textContent?.trim()).toBe('Win');
-    expect(page.querySelector('a[href="/games/black-game"]')?.textContent?.trim()).toBe('Paused');
+    expect(
+      page.querySelector('.opening-table a[href="/games/white-game"]')?.textContent?.trim(),
+    ).toBe('Win');
+    expect(
+      page.querySelector('.opening-table a[href="/games/black-game"]')?.textContent?.trim(),
+    ).toBe('Paused');
     component.refresh();
     expect(api.getBenchmark).toHaveBeenCalledTimes(2);
   });
@@ -661,18 +750,18 @@ describe('Benchmarks', () => {
     const { fixture } = setup(run.run.id);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('a[href="/games/white-game"]')?.getAttribute('aria-label')).toBe(
-      'Win, French Winawer, fixture/model as White, Stockfish level 1500',
-    );
-    expect(page.querySelector('a[href="/games/black-game"]')?.getAttribute('aria-label')).toBe(
-      'Paused, French Winawer, fixture/model as Black, Stockfish level 1500',
-    );
+    expect(
+      page.querySelector('.opening-table a[href="/games/white-game"]')?.getAttribute('aria-label'),
+    ).toBe('Win, French Winawer, fixture/model as White, Stockfish level 1500');
+    expect(
+      page.querySelector('.opening-table a[href="/games/black-game"]')?.getAttribute('aria-label'),
+    ).toBe('Paused, French Winawer, fixture/model as Black, Stockfish level 1500');
   });
 
   it.each([
     ['model', '.overview-table tbody td:last-child'],
     ['run', '.run-facts dd'],
-    ['game', 'td:has(a[href="/games/white-game"]) + td'],
+    ['game', '.opening-table td:has(a[href="/games/white-game"]) + td'],
   ])('distinguishes tiny, zero, and unknown %s spend', (scope, selector) => {
     const { fixture, component } = setup(run.run.id);
     const page: HTMLElement = fixture.nativeElement;

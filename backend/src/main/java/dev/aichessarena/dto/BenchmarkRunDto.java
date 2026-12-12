@@ -14,7 +14,8 @@ public record BenchmarkRunDto(
         Summary run, BenchmarkDefinition definition, boolean legalMoveHints, String reasoningEffort,
         ChatMode chatMode, String budgetUsd, int maxConcurrentGames, BigDecimal spendUsd, List<ModelResult> models
 ) {
-    public record Summary(UUID id, String name, Instant createdAt, Status status, String pauseReason, UUID rerunOf) {}
+    public record Summary(UUID id, String name, Instant createdAt, Status status, String pauseReason, UUID rerunOf,
+                          BigDecimal spendUsd) {}
 
     public enum Status { RUNNING, PAUSED, FINISHED, CANCELLED }
 

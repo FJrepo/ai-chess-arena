@@ -1,75 +1,215 @@
-<main class="practice-page">
-  <header class="page-hero page-hero-surface">
-    <h1>Practice</h1>
+<main class="arena-page desktop-page">
+  <header class="arena-head">
+    <div class="arena-actions">
+      <h1>Practice</h1>
+      @if (games(); as all) {
+        <span class="arena-note">{{ all.length }} {{ all.length === 1 ? 'game' : 'games' }}</span>
+      }
+    </div>
+    <a mat-button routerLink="/tournaments">Find a position to play</a>
   </header>
-  <section class="stockfish-setup" aria-labelledby="stockfish-heading">
-    <h2 id="stockfish-heading">Play Stockfish</h2>
-    <form (ngSubmit)="createStockfish()">
-      <mat-form-field appearance="outline">
-        <mat-label>Play as</mat-label>
-        <mat-select [(ngModel)]="side" name="side">
-          <mat-option value="WHITE">White</mat-option>
-          <mat-option value="BLACK">Black</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Target Elo</mat-label>
+  <div class="arena-grid">
+    <section class="arena-panel arena-pad featured">
+      @if (featured(); as game) {
+        @if (game.currentFen) {
+          <app-chessboard
+            class="mini"
+            aria-hidden="true"
+            [flipped]="game.blackControlType === 'HUMAN'"
+            [fen]="game.currentFen"
+          />
+        }
+        <div class="arena-stack">
+          <div class="arena-line">
+            <span class="arena-flag ok">In progress</span
+            ><span class="arena-note"
+              >{{ game.createdAt | date }} ·
+              {{ game.practiceKind === 'HUMAN_STOCKFISH' ? 'Local engine' : 'From a game' }}</span
+            >
+          </div>
+          <h2>{{ game.whitePlayerName }} vs {{ game.blackPlayerName }}</h2>
+          <div>
+            You play {{ game.blackControlType === 'HUMAN' ? 'Black' : 'White' }}.
+            @if (game.currentFen) {
+              {{ game.currentFen.split(' ')[1] === 'b' ? 'Black' : 'White' }} to move.
+            }
+          </div>
+          <div class="arena-inset">
+            @if (lastNotation(game.pgn); as san) {
+              <div class="arena-line">
+                Last move <strong class="num">{{ san }}</strong>
+              </div>
+            }
+            <div class="arena-line">
+              Recorded spend
+              <strong class="num">{{
+                game.totalCostUsd | currency: 'USD' : 'symbol' : '1.2-6'
+              }}</strong>
+            </div>
+          </div>
+          <div><a mat-flat-button [routerLink]="['/games', game.id]">Continue game</a></div>
+        </div>
+      } @else if (failed()) {
+        <p role="alert">Could not load practice games.</p>
+        <button mat-stroked-button (click)="load()">Try again</button>
+      } @else if (!games()) {
+        <p role="status">Loading practice games…</p>
+      } @else {
+        <div class="arena-stack">
+          <h2>Play from a position</h2>
+          <p>
+            Open a finished game, choose a position in replay and select
+            <strong>Play from here</strong>.
+          </p>
+          <p class="arena-note">
+            The original game stays unchanged. Playing against a model can incur provider charges.
+          </p>
+          <div><a mat-stroked-button routerLink="/tournaments">View tournaments</a></div>
+        </div>
+      }
+    </section>
+    <section class="arena-panel">
+      <div class="arena-cap">
+        <h2>New game</h2>
+        <span class="arena-flag ok">Local · $0</span>
+      </div>
+      <form class="arena-pad arena-fields" (ngSubmit)="createStockfish()">
+        <div class="arena-line">
+          <strong>Play Stockfish as</strong>
+          <div class="arena-options">
+            @for (color of ['WHITE', 'BLACK']; track color) {
+              <button
+                class="arena-pill"
+                type="button"
+                [attr.aria-pressed]="color === side"
+                (click)="side = color === 'WHITE' ? 'WHITE' : 'BLACK'"
+              >
+                <span class="piece" [class.black]="color === 'BLACK'"></span
+                >{{ color === 'WHITE' ? 'White' : 'Black' }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="arena-line">
+          <label for="elo">Target Elo</label
+          ><mat-form-field appearance="outline" subscriptSizing="dynamic"
+            ><input
+              id="elo"
+              matInput
+              type="number"
+              name="elo"
+              required
+              min="1320"
+              max="3190"
+              step="1"
+              [(ngModel)]="elo"
+          /></mat-form-field>
+        </div>
         <input
-          matInput
-          type="number"
+          class="slider"
+          type="range"
           min="1320"
           max="3190"
-          step="1"
-          [(ngModel)]="elo"
-          name="elo"
-          required
+          aria-label="Stockfish strength"
+          [value]="elo"
+          (input)="elo = $any($event.target).valueAsNumber"
         />
-        <mat-hint>1320–3190</mat-hint>
-      </mat-form-field>
-      <button mat-flat-button type="submit" [disabled]="!validElo() || creating()">
-        Create practice game
-      </button>
-    </form>
-    @if (createError(); as error) {
-      <p role="alert">{{ error }}</p>
-    }
-  </section>
-  @if (games(); as games) {
-    @if (games.length) {
-      <div class="table-scroll">
-        <table aria-label="Practice games">
+        <div class="arena-line">
+          @for (level of [1320, 1500, 1800, 2200, 3190]; track level) {
+            <button
+              type="button"
+              class="arena-pill"
+              [attr.aria-pressed]="elo === level"
+              (click)="elo = level"
+            >
+              {{ level }}
+            </button>
+          }
+        </div>
+        @if (!validElo()) {
+          <span role="alert">Enter a whole number from 1320 to 3190.</span>
+        }
+        <button mat-flat-button type="submit" [disabled]="!validElo() || creating()">
+          {{ creating() ? 'Creating…' : 'Create practice game' }}
+        </button>
+        @if (createError(); as error) {
+          <p role="alert">{{ error }}</p>
+        }
+      </form>
+    </section>
+  </div>
+  @if (games()?.length) {
+    <section class="arena-panel">
+      <div class="arena-cap">
+        <h2>Recent games</h2>
+        <div class="arena-options">
+          @for (option of filters; track option) {
+            <button
+              class="arena-pill"
+              [attr.aria-pressed]="filter() === option"
+              (click)="filter.set(option)"
+            >
+              {{ option }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="arena-scroll">
+        <table class="arena-table" aria-label="Practice games">
           <thead>
             <tr>
-              <th scope="col">Game</th>
-              <th scope="col">Status</th>
-              <th scope="col">Created</th>
-              <th scope="col" class="num">Spend</th>
+              <th>Game</th>
+              <th>Source</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th class="num">Spend</th>
+              <th aria-label="Open game"></th>
             </tr>
           </thead>
           <tbody>
-            @for (game of games; track game.id) {
+            @for (g of recent(); track g.id) {
               <tr>
                 <th scope="row">
-                  <a [routerLink]="['/games', game.id]"
-                    >{{ game.whitePlayerName }} vs {{ game.blackPlayerName }}</a
+                  <a [routerLink]="['/games', g.id]"
+                    >{{ g.whitePlayerName }} vs {{ g.blackPlayerName }}</a
                   >
                 </th>
-                <td>{{ statusLabel(game.status) }}</td>
-                <td>{{ game.createdAt | date: 'short' }}</td>
-                <td class="num">{{ game.totalCostUsd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
+                <td>{{ g.practiceKind === 'HUMAN_STOCKFISH' ? 'Local engine' : 'From a game' }}</td>
+                <td>
+                  <span
+                    class="arena-flag"
+                    [class.warn]="g.status === 'PAUSED'"
+                    [class.ok]="g.status === 'COMPLETED'"
+                    >{{ statusLabel(g.status) }}</span
+                  >
+                </td>
+                <td>{{ g.createdAt | date: 'short' }}</td>
+                <td class="num">{{ g.totalCostUsd | currency: 'USD' : 'symbol' : '1.2-6' }}</td>
+                <td>
+                  <a mat-button [routerLink]="['/games', g.id]">{{
+                    g.status === 'PAUSED'
+                      ? g.uncertainRequest
+                        ? 'Review spend'
+                        : 'Review game'
+                      : g.status === 'IN_PROGRESS'
+                        ? 'Continue'
+                        : g.status === 'WAITING'
+                          ? 'Open'
+                          : 'Replay'
+                  }}</a>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">No other games match this filter.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-    } @else {
-      <p>Choose a position in a finished game and select <strong>Play from here</strong>.</p>
-      <a mat-stroked-button routerLink="/tournaments">View tournaments</a>
-    }
-  } @else if (failed()) {
-    <p role="alert">Could not load practice games.</p>
-    <button mat-stroked-button (click)="load()">Try again</button>
-  } @else {
-    <p role="status">Loading practice games…</p>
+      <div class="arena-foot">
+        Playing Stockfish is local. Games continued against a model can incur provider charges.
+      </div>
+    </section>
   }
 </main>

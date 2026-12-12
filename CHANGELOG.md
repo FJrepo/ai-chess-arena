@@ -9,12 +9,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Search for benchmark models and review the game count and budget before starting. Saved runs show recorded spend, including unfinished and cancelled games.
+- Inspect opening results by model, level and color. Swap the runs in a comparison and filter to changed outcomes.
+- Select a model across Analytics tabs or compare two rating histories on the Leaderboard.
 - Focus mode enlarges the board. Replay pairs a selectable evaluation chart with position-specific chat and a shortcut back to live play.
 - Play through moves automatically, jump to the largest centipawn swing and inspect how a move changed the evaluation. The scoresheet links moves to chat and shows row evaluations.
 - Tournament views include individual games, a larger live final preview and selectable paths through the bracket. Live series show the score entering the game.
 
 ### Changed
 
+- Practice puts the active game beside the local game controls and lets you filter recent games. System groups status, settings and troubleshooting by service.
 - Tournaments puts live games and paused spend checks above a searchable table of results and recorded costs. Open a game, bracket or rematch from the list.
 - Tournament setup keeps the lineup and rough estimate beside model selection and rules. Add the same model again to compare settings and edit individual players before creating the bracket.
 - Player names, captures and clocks follow the board orientation. Game details hold model information while recovery actions remain visible.

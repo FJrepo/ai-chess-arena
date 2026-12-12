@@ -22,19 +22,30 @@ describe('AnalyticsDashboard', () => {
     {
       tab: 'overview',
       label: 'Overview',
-      headings: ['Model Comparison Table', 'Color Split', 'Failure Profile', 'Cost Efficiency'],
+      headings: [
+        'Model comparison',
+        'Model Comparison Table',
+        'Color Split',
+        'Failure Profile',
+        'Cost Efficiency',
+      ],
     },
-    { tab: 'quality', label: 'Play quality', headings: ['Move Quality', 'Conversion'] },
+    {
+      tab: 'quality',
+      label: 'Play quality',
+      headings: ['Move quality', 'Move Quality', 'Conversion'],
+    },
     {
       tab: 'behaviour',
       label: 'Behaviour',
-      headings: ['Talkativeness', 'Resignations', 'Persuasion'],
+      headings: ['Messages & resignations', 'Talkativeness', 'Resignations', 'Persuasion'],
     },
     {
       tab: 'cost',
       label: 'Cost & reliability',
       headings: [
         'Spend',
+        'Reliability',
         'Per-Model Performance Metrics',
         'Prompt caching',
         'Reliability Ranking & Stability',
@@ -773,6 +784,8 @@ describe('AnalyticsDashboard', () => {
   it('keeps focus in Min Games when an edit supersedes a pending jump and the new report arrives', async () => {
     const { harness, api } = await renderDashboard('?tab=cost');
     const element = harness.routeNativeElement!;
+    element.querySelector<HTMLButtonElement>('[aria-controls="report-filters"]')!.click();
+    harness.detectChanges();
     const input = element.querySelector<HTMLInputElement>('.filter-min-games input')!;
     const heading = element.querySelector<HTMLElement>('h2#reliability')!;
     const focus = vi.spyOn(heading, 'focus');
@@ -931,6 +944,8 @@ describe('AnalyticsDashboard', () => {
   it('leaves focus alone on query-only changes with or without a retained fragment', async () => {
     const { harness } = await renderDashboard('?tab=cost');
     const element = harness.routeNativeElement!;
+    element.querySelector<HTMLButtonElement>('[aria-controls="report-filters"]')!.click();
+    harness.detectChanges();
     const input = element.querySelector<HTMLInputElement>('.filter-min-games input')!;
     input.focus();
     await harness.navigateByUrl('/analytics?tab=cost&window=7');
@@ -1942,6 +1957,8 @@ describe('AnalyticsDashboard', () => {
     api.getAnalyticsComparison.mockReturnValue(
       of({ ...comparisonReport(6), models: [], persuasionRules: PERSUASION_RULES }),
     );
+    element.querySelector<HTMLButtonElement>('[aria-controls="report-filters"]')!.click();
+    harness.detectChanges();
     const input = element.querySelector<HTMLInputElement>('.filter-min-games input')!;
     input.value = '6';
     input.dispatchEvent(new Event('input', { bubbles: true }));

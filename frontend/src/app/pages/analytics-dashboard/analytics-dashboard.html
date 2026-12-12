@@ -1,25 +1,41 @@
-<div class="analytics-page desktop-page">
-  <header class="analytics-header">
-    <div class="analytics-header-copy">
-      <span class="analytics-kicker">Arena Analytics</span>
-      <h1>Model Comparison and Reliability</h1>
-      <p class="analytics-subtitle">
-        Who wins, who fails, who answers fastest and who delivers the best value across tournament
-        history.
-      </p>
+<div class="analytics-page desktop-page arena-page">
+  <header class="arena-head">
+    <div class="arena-actions">
+      <h1>Analytics</h1>
+      <span class="arena-note scope"
+        >{{ tournamentLabel }} · Last {{ selectedDays }} days
+        @if (comparison(); as report) {
+          · {{ report.gamesCount }} finished {{ report.gamesCount === 1 ? 'game' : 'games' }}
+        }
+        @if (selectedLegalMoveHints !== 'all') {
+          · Hints {{ selectedLegalMoveHints ? 'on' : 'off' }}
+        }
+        @if (selectedReasoningEffort) {
+          · Comparison effort {{ effortLabel(selectedReasoningEffort) }}
+        }
+        @if (minGames) {
+          · Min {{ minGames }} games
+        }
+      </span>
     </div>
-    <div class="analytics-header-actions">
-      @if (lastUpdated(); as lastUpdatedAt) {
-        <span class="last-updated">Last synced {{ lastUpdatedAt | date: 'mediumTime' }}</span>
+    <div class="analytics-header-actions arena-actions">
+      @if (lastUpdated(); as updated) {
+        <span class="last-updated">Last synced {{ updated | date: 'mediumTime' }}</span>
       }
-      <button mat-flat-button color="primary" class="refresh-btn" (click)="manualRefresh()">
-        <mat-icon>refresh</mat-icon>
-        Sync Data
+      <button
+        mat-stroked-button
+        aria-controls="report-filters"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        <mat-icon>tune</mat-icon>Filters
+      </button>
+      <button mat-stroked-button class="refresh-btn" (click)="manualRefresh()">
+        <mat-icon>refresh</mat-icon>Sync Data
       </button>
     </div>
   </header>
-
-  <div class="filter-card">
+  <div id="report-filters" [hidden]="!filtersOpen()" class="filter-card arena-fields">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-window">
       <mat-label>Analysis Window</mat-label>
       <mat-select [(ngModel)]="selectedDays" (ngModelChange)="onCommonFiltersChanged()">
@@ -104,179 +120,196 @@
         Overview
       </ng-template>
       <section class="tab-content">
-        <p class="tab-intro">
-          Who leads on results, reliability, speed and value in the selected sample.
-        </p>
         <ng-container [ngTemplateOutlet]="comparisonStatus"></ng-container>
-        @if (comparison(); as c) {
-          <div class="kpi-grid leader-grid">
-            @for (card of leaderCards(); track card.label) {
-              <div class="leader-card" [class.low-sample]="card.row?.insufficientData">
-                <div class="leader-header">
-                  <span class="leader-label">{{ card.label }}</span>
-                  @if (card.row?.insufficientData) {
-                    <mat-chip class="grade-chip" data-grade="Insufficient data"
-                      >Low sample</mat-chip
-                    >
-                  } @else if (card.row && card.showsGrade) {
-                    <mat-chip class="grade-chip" [attr.data-grade]="card.row.reliabilityBand">
-                      Grade {{ card.row.reliabilityBand }}
-                    </mat-chip>
-                  }
-                </div>
-                @if (card.row) {
-                  <div class="leader-model">{{ card.row.modelId }}</div>
-                  <div class="leader-value num">{{ card.value(card.row) }}</div>
-                  <div class="leader-sub">{{ card.detail(card.row) }}</div>
-                  @if (card.row.insufficientData) {
-                    <p class="leader-caveat">
-                      <mat-icon aria-hidden="true">info</mat-icon>
-                      <span
-                        >Only {{ card.row.gamesPlayed }}
-                        {{ card.row.gamesPlayed === 1 ? 'game' : 'games' }} played, too few to rank
-                        with confidence.</span
-                      >
-                    </p>
-                  }
-                } @else {
-                  <div class="leader-model">No qualifying model</div>
-                  <div class="leader-value num">N/A</div>
-                  <div class="leader-sub">Adjust filters or reduce the min games threshold.</div>
+        @if (comparison(); as report) {
+          <app-model-explorer
+            tab="overview"
+            [rows]="report.models"
+            [(selectedId)]="selectedModel"
+          />
+        }
+        <details class="arena-panel arena-disclosure" [open]="comparison()?.models?.length === 0">
+          <summary>Full comparison and leader breakdown</summary>
+          <div class="arena-stack arena-pad">
+            <p class="tab-intro">
+              Who leads on results, reliability, speed and value in the selected sample.
+            </p>
+
+            @if (comparison(); as c) {
+              <div class="kpi-grid leader-grid">
+                @for (card of leaderCards(); track card.label) {
+                  <div class="leader-card" [class.low-sample]="card.row?.insufficientData">
+                    <div class="leader-header">
+                      <span class="leader-label">{{ card.label }}</span>
+                      @if (card.row?.insufficientData) {
+                        <mat-chip class="grade-chip" data-grade="Insufficient data"
+                          >Low sample</mat-chip
+                        >
+                      } @else if (card.row && card.showsGrade) {
+                        <mat-chip class="grade-chip" [attr.data-grade]="card.row.reliabilityBand">
+                          Grade {{ card.row.reliabilityBand }}
+                        </mat-chip>
+                      }
+                    </div>
+                    @if (card.row) {
+                      <div class="leader-model">{{ card.row.modelId }}</div>
+                      <div class="leader-value num">{{ card.value(card.row) }}</div>
+                      <div class="leader-sub">{{ card.detail(card.row) }}</div>
+                      @if (card.row.insufficientData) {
+                        <p class="leader-caveat">
+                          <mat-icon aria-hidden="true">info</mat-icon>
+                          <span
+                            >Only {{ card.row.gamesPlayed }}
+                            {{ card.row.gamesPlayed === 1 ? 'game' : 'games' }} played, too few to
+                            rank with confidence.</span
+                          >
+                        </p>
+                      }
+                    } @else {
+                      <div class="leader-model">No qualifying model</div>
+                      <div class="leader-value num">N/A</div>
+                      <div class="leader-sub">
+                        Adjust filters or reduce the min games threshold.
+                      </div>
+                    }
+                    <p class="leader-description">{{ card.description }}</p>
+                  </div>
                 }
-                <p class="leader-description">{{ card.description }}</p>
+              </div>
+              <div class="table-card comparison-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2>Model Comparison Table</h2>
+                    <p>
+                      {{ c.gamesCount }} terminal {{ c.gamesCount === 1 ? 'game' : 'games' }} in
+                      scope.
+                    </p>
+                  </div>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-field">
+                    <mat-label>Sort by</mat-label>
+                    <mat-select
+                      [ngModel]="comparisonSortBy()"
+                      (ngModelChange)="comparisonSortBy.set($event)"
+                    >
+                      @for (option of comparisonSortOptions; track option.value) {
+                        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+
+                <div class="table-wrap">
+                  <table class="analytics-table comparison-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model</th>
+                        <th class="num">Record</th>
+                        <th class="num">Win Rate</th>
+                        <th class="col-score">Reliability</th>
+                        <th class="num">First-try legal</th>
+                        <th class="num">Latency</th>
+                        <th class="num">Forfeits</th>
+                        <th class="num">White</th>
+                        <th class="num">Black</th>
+                        <th class="num">Total Spend</th>
+                        <th class="num">Cost / Win</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of comparisonRows(); track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                            <span class="table-note">{{ effortLabel(row.reasoning?.effort) }}</span>
+                          </td>
+                          <td class="num">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
+                          <td class="num">{{ percent(row.winRate) }}</td>
+                          <td class="col-score">
+                            <span class="score num">{{ formatScore(row.reliabilityScore) }}</span>
+                            <mat-chip class="grade-chip" [attr.data-grade]="row.reliabilityBand">
+                              {{ row.insufficientData ? 'Low sample' : row.reliabilityBand }}
+                            </mat-chip>
+                          </td>
+                          <td class="num">{{ percent(row.firstTryLegalRate) }}</td>
+                          <td class="num">{{ formatMs(row.averageResponseTimeMs) }}</td>
+                          <td class="num">
+                            {{ row.forfeits }}
+                            @if (row.timeoutForfeits > 0) {
+                              <span class="table-note">{{ row.timeoutForfeits }} timeout</span>
+                            }
+                          </td>
+                          <td class="num">{{ percent(row.whiteWinRate) }}</td>
+                          <td class="num">{{ percent(row.blackWinRate) }}</td>
+                          <td class="num">{{ currency(row.totalCostUsd) }}</td>
+                          <td class="num">{{ currency(row.costPerWinUsd) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="11" class="empty">
+                            No comparison data found for the selected period.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="breakdown-grid">
+                <div class="breakdown-card">
+                  <h2>Color Split</h2>
+                  <p>Largest gap between white-side and black-side win rate.</p>
+                  <ul>
+                    @for (row of colorSplitHighlights(); track row.modelId) {
+                      <li>
+                        <strong>{{ row.modelId }}</strong>
+                        <span
+                          >White {{ percent(row.whiteWinRate) }} / Black
+                          {{ percent(row.blackWinRate) }}</span
+                        >
+                      </li>
+                    } @empty {
+                      <li>No color-split data yet.</li>
+                    }
+                  </ul>
+                </div>
+
+                <div class="breakdown-card">
+                  <h2>Failure Profile</h2>
+                  <p>Models with the fewest forfeits in finished games.</p>
+                  <ul>
+                    @for (row of failureWatch(); track row.modelId) {
+                      <li>
+                        <strong>{{ row.modelId }}</strong>
+                        <span
+                          >{{ row.forfeits }}
+                          {{ row.forfeits === 1 ? 'forfeit' : 'forfeits' }} across
+                          {{ row.gamesPlayed }} {{ row.gamesPlayed === 1 ? 'game' : 'games' }}</span
+                        >
+                      </li>
+                    } @empty {
+                      <li>No failure data yet.</li>
+                    }
+                  </ul>
+                </div>
+
+                <div class="breakdown-card">
+                  <h2>Cost Efficiency</h2>
+                  <p>Lowest spend per win among models with complete pricing data.</p>
+                  <ul>
+                    @for (row of costEfficiencyHighlights(); track row.modelId) {
+                      <li>
+                        <strong>{{ row.modelId }}</strong>
+                        <span>{{ currency(row.costPerWinUsd) }} per win</span>
+                      </li>
+                    } @empty {
+                      <li>Pricing data is incomplete for the selected sample.</li>
+                    }
+                  </ul>
+                </div>
               </div>
             }
           </div>
-          <div class="table-card comparison-table-card">
-            <div class="section-header">
-              <div>
-                <h2>Model Comparison Table</h2>
-                <p>
-                  {{ c.gamesCount }} terminal {{ c.gamesCount === 1 ? 'game' : 'games' }} in scope.
-                </p>
-              </div>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sort-field">
-                <mat-label>Sort by</mat-label>
-                <mat-select
-                  [ngModel]="comparisonSortBy()"
-                  (ngModelChange)="comparisonSortBy.set($event)"
-                >
-                  @for (option of comparisonSortOptions; track option.value) {
-                    <mat-option [value]="option.value">{{ option.label }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-
-            <div class="table-wrap">
-              <table class="analytics-table comparison-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model</th>
-                    <th class="num">Record</th>
-                    <th class="num">Win Rate</th>
-                    <th class="col-score">Reliability</th>
-                    <th class="num">First-try legal</th>
-                    <th class="num">Latency</th>
-                    <th class="num">Forfeits</th>
-                    <th class="num">White</th>
-                    <th class="num">Black</th>
-                    <th class="num">Total Spend</th>
-                    <th class="num">Cost / Win</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of comparisonRows(); track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                        <span class="table-note">{{ effortLabel(row.reasoning?.effort) }}</span>
-                      </td>
-                      <td class="num">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
-                      <td class="num">{{ percent(row.winRate) }}</td>
-                      <td class="col-score">
-                        <span class="score num">{{ formatScore(row.reliabilityScore) }}</span>
-                        <mat-chip class="grade-chip" [attr.data-grade]="row.reliabilityBand">
-                          {{ row.insufficientData ? 'Low sample' : row.reliabilityBand }}
-                        </mat-chip>
-                      </td>
-                      <td class="num">{{ percent(row.firstTryLegalRate) }}</td>
-                      <td class="num">{{ formatMs(row.averageResponseTimeMs) }}</td>
-                      <td class="num">
-                        {{ row.forfeits }}
-                        @if (row.timeoutForfeits > 0) {
-                          <span class="table-note">{{ row.timeoutForfeits }} timeout</span>
-                        }
-                      </td>
-                      <td class="num">{{ percent(row.whiteWinRate) }}</td>
-                      <td class="num">{{ percent(row.blackWinRate) }}</td>
-                      <td class="num">{{ currency(row.totalCostUsd) }}</td>
-                      <td class="num">{{ currency(row.costPerWinUsd) }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="11" class="empty">
-                        No comparison data found for the selected period.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="breakdown-grid">
-            <div class="breakdown-card">
-              <h2>Color Split</h2>
-              <p>Largest gap between white-side and black-side win rate.</p>
-              <ul>
-                @for (row of colorSplitHighlights(); track row.modelId) {
-                  <li>
-                    <strong>{{ row.modelId }}</strong>
-                    <span
-                      >White {{ percent(row.whiteWinRate) }} / Black
-                      {{ percent(row.blackWinRate) }}</span
-                    >
-                  </li>
-                } @empty {
-                  <li>No color-split data yet.</li>
-                }
-              </ul>
-            </div>
-
-            <div class="breakdown-card">
-              <h2>Failure Profile</h2>
-              <p>Models with the fewest forfeits in finished games.</p>
-              <ul>
-                @for (row of failureWatch(); track row.modelId) {
-                  <li>
-                    <strong>{{ row.modelId }}</strong>
-                    <span
-                      >{{ row.forfeits }} {{ row.forfeits === 1 ? 'forfeit' : 'forfeits' }} across
-                      {{ row.gamesPlayed }} {{ row.gamesPlayed === 1 ? 'game' : 'games' }}</span
-                    >
-                  </li>
-                } @empty {
-                  <li>No failure data yet.</li>
-                }
-              </ul>
-            </div>
-
-            <div class="breakdown-card">
-              <h2>Cost Efficiency</h2>
-              <p>Lowest spend per win among models with complete pricing data.</p>
-              <ul>
-                @for (row of costEfficiencyHighlights(); track row.modelId) {
-                  <li>
-                    <strong>{{ row.modelId }}</strong>
-                    <span>{{ currency(row.costPerWinUsd) }} per win</span>
-                  </li>
-                } @empty {
-                  <li>Pricing data is incomplete for the selected sample.</li>
-                }
-              </ul>
-            </div>
-          </div>
-        }
+        </details>
       </section>
     </mat-tab>
 
@@ -286,164 +319,178 @@
         Play quality
       </ng-template>
       <section class="tab-content">
-        <p class="tab-intro">
-          How well models play: Stockfish's verdict on each move and whether winning positions get
-          converted.
-        </p>
         <ng-container [ngTemplateOutlet]="comparisonStatus"></ng-container>
-        @if (comparison()) {
-          <div class="table-card quality-table-card">
-            <div class="section-header">
-              <div>
-                <h2>Move Quality</h2>
-                <p>
-                  Stockfish's verdict on every judged move in finished games, lowest average
-                  centipawn loss first.
-                </p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="analytics-table quality-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model</th>
-                    <th
-                      class="num quality-acpl"
-                      scope="col"
-                      aria-sort="ascending"
-                      aria-describedby="quality-acpl-direction"
-                    >
-                      Avg. centipawn loss <span aria-hidden="true">↓</span>
-                      <span id="quality-acpl-direction" class="table-note" aria-hidden="true">
-                        lower is better
-                      </span>
-                    </th>
-                    <th class="num">Reasoning tokens / accepted move</th>
-                    <th class="num">Blunders / game</th>
-                    <th class="num">
-                      <span class="quality-glyph quality-blunder">??</span> Blunders
-                    </th>
-                    <th class="num">
-                      <span class="quality-glyph quality-mistake">?</span> Mistakes
-                    </th>
-                    <th class="num">
-                      <span class="quality-glyph quality-inaccuracy">?!</span> Inaccuracies
-                    </th>
-                    <th class="num">Judged moves</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of qualityRows(); track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                        <span class="table-note judged-sample">
-                          @let games = row.analyzedGames;
-                          @let sample = games ?? row.analyzedMoves;
-                          @if (sample) {
-                            <span class="num">{{ sample | number }}</span>
-                            {{ games ? 'game' : 'move' }}{{ sample === 1 ? '' : 's' }} judged
-                          } @else if (sample === 0) {
-                            no judged games
-                          } @else {
-                            sample not reported
-                          }
-                          @if (row.reasoning; as reasoning) {
-                            <span aria-hidden="true"> · </span>
-                            {{ effortLabel(reasoning.effort) }}
-                          }
-                        </span>
-                      </td>
-                      <td class="num">{{ formatAcpl(row.averageCentipawnLoss) }}</td>
-                      <td class="num">
-                        @if (row.reasoning; as reasoning) {
-                          {{ (reasoning.averageTokens | number: '1.0-1') ?? 'n/a' }}
-                          <span class="table-note"
-                            >{{ reasoning.reportedMoves }}/{{ reasoning.modelMoves }} reported</span
-                          >
-                        } @else {
-                          n/a
-                        }
-                      </td>
-                      <td class="num">{{ formatPerGame(row.blundersPerGame) }}</td>
-                      <td class="num">{{ row.blunders ?? 'n/a' }}</td>
-                      <td class="num">{{ row.mistakes ?? 'n/a' }}</td>
-                      <td class="num">{{ row.inaccuracies ?? 'n/a' }}</td>
-                      <td class="num">{{ row.analyzedMoves ?? 'n/a' }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="8" class="empty">
-                        No move quality or reasoning token data for this selection.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="table-footnote">{{ qualityExplanation }}</p>
-          </div>
-          <div class="table-card conversion-table-card">
-            <div class="section-header">
-              <div>
-                <h2>Conversion</h2>
-                <p>How often models finish a winning position.</p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="analytics-table conversion-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model</th>
-                    <th class="num">Winning positions</th>
-                    <th class="num">Converted</th>
-                    <th class="num">Adjudicated wins</th>
-                    <th class="num">Thrown away</th>
-                    <th
-                      class="num"
-                      title="Judged model moves that lost a forced mate; overrides and forced moves excluded"
-                    >
-                      Missed mates
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of conversionRows(); track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                        <span class="table-note judged-sample">
-                          @let evaluatedSides = row.conversion?.evaluatedGames;
-                          @if (evaluatedSides) {
-                            <span class="num">{{ evaluatedSides | number }}</span> of
-                            <span class="num">{{ row.gamesPlayed | number }}</span>
-                            {{ row.gamesPlayed === 1 ? 'side evaluated' : 'sides evaluated' }}
-                          } @else if (evaluatedSides === 0) {
-                            no judged games
-                          } @else {
-                            sample not reported
-                          }
-                        </span>
-                      </td>
-                      <td class="num">
-                        {{ conversionCount(row.conversion?.winningPositionsReached) }}
-                      </td>
-                      <td class="num">{{ conversionCount(row.conversion?.converted) }}</td>
-                      <td class="num">{{ conversionCount(row.conversion?.adjudicatedWins) }}</td>
-                      <td class="num">{{ conversionCount(row.conversion?.thrownAway) }}</td>
-                      <td class="num">{{ conversionCount(row.conversion?.missedMates) }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="6" class="empty">No finished model games in this scope.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="table-footnote">{{ conversionExplanation }}</p>
-          </div>
+        @if (comparison(); as report) {
+          <app-model-explorer tab="quality" [rows]="report.models" [(selectedId)]="selectedModel" />
         }
+        <details class="arena-panel arena-disclosure" [open]="comparison()?.models?.length === 0">
+          <summary>All move quality and conversion metrics</summary>
+          <div class="arena-stack arena-pad">
+            <p class="tab-intro">
+              How well models play: Stockfish's verdict on each move and whether winning positions
+              get converted.
+            </p>
+
+            @if (comparison()) {
+              <div class="table-card quality-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2>Move Quality</h2>
+                    <p>
+                      Stockfish's verdict on every judged move in finished games, lowest average
+                      centipawn loss first.
+                    </p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="analytics-table quality-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model</th>
+                        <th
+                          class="num quality-acpl"
+                          scope="col"
+                          aria-sort="ascending"
+                          aria-describedby="quality-acpl-direction"
+                        >
+                          Avg. centipawn loss <span aria-hidden="true">↓</span>
+                          <span id="quality-acpl-direction" class="table-note" aria-hidden="true">
+                            lower is better
+                          </span>
+                        </th>
+                        <th class="num">Reasoning tokens / accepted move</th>
+                        <th class="num">Blunders / game</th>
+                        <th class="num">
+                          <span class="quality-glyph quality-blunder">??</span> Blunders
+                        </th>
+                        <th class="num">
+                          <span class="quality-glyph quality-mistake">?</span> Mistakes
+                        </th>
+                        <th class="num">
+                          <span class="quality-glyph quality-inaccuracy">?!</span> Inaccuracies
+                        </th>
+                        <th class="num">Judged moves</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of qualityRows(); track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                            <span class="table-note judged-sample">
+                              @let games = row.analyzedGames;
+                              @let sample = games ?? row.analyzedMoves;
+                              @if (sample) {
+                                <span class="num">{{ sample | number }}</span>
+                                {{ games ? 'game' : 'move' }}{{ sample === 1 ? '' : 's' }} judged
+                              } @else if (sample === 0) {
+                                no judged games
+                              } @else {
+                                sample not reported
+                              }
+                              @if (row.reasoning; as reasoning) {
+                                <span aria-hidden="true"> · </span>
+                                {{ effortLabel(reasoning.effort) }}
+                              }
+                            </span>
+                          </td>
+                          <td class="num">{{ formatAcpl(row.averageCentipawnLoss) }}</td>
+                          <td class="num">
+                            @if (row.reasoning; as reasoning) {
+                              {{ (reasoning.averageTokens | number: '1.0-1') ?? 'n/a' }}
+                              <span class="table-note"
+                                >{{ reasoning.reportedMoves }}/{{
+                                  reasoning.modelMoves
+                                }}
+                                reported</span
+                              >
+                            } @else {
+                              n/a
+                            }
+                          </td>
+                          <td class="num">{{ formatPerGame(row.blundersPerGame) }}</td>
+                          <td class="num">{{ row.blunders ?? 'n/a' }}</td>
+                          <td class="num">{{ row.mistakes ?? 'n/a' }}</td>
+                          <td class="num">{{ row.inaccuracies ?? 'n/a' }}</td>
+                          <td class="num">{{ row.analyzedMoves ?? 'n/a' }}</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="8" class="empty">
+                            No move quality or reasoning token data for this selection.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-footnote">{{ qualityExplanation }}</p>
+              </div>
+              <div class="table-card conversion-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2>Conversion</h2>
+                    <p>How often models finish a winning position.</p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="analytics-table conversion-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model</th>
+                        <th class="num">Winning positions</th>
+                        <th class="num">Converted</th>
+                        <th class="num">Adjudicated wins</th>
+                        <th class="num">Thrown away</th>
+                        <th
+                          class="num"
+                          title="Judged model moves that lost a forced mate; overrides and forced moves excluded"
+                        >
+                          Missed mates
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of conversionRows(); track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                            <span class="table-note judged-sample">
+                              @let evaluatedSides = row.conversion?.evaluatedGames;
+                              @if (evaluatedSides) {
+                                <span class="num">{{ evaluatedSides | number }}</span> of
+                                <span class="num">{{ row.gamesPlayed | number }}</span>
+                                {{ row.gamesPlayed === 1 ? 'side evaluated' : 'sides evaluated' }}
+                              } @else if (evaluatedSides === 0) {
+                                no judged games
+                              } @else {
+                                sample not reported
+                              }
+                            </span>
+                          </td>
+                          <td class="num">
+                            {{ conversionCount(row.conversion?.winningPositionsReached) }}
+                          </td>
+                          <td class="num">{{ conversionCount(row.conversion?.converted) }}</td>
+                          <td class="num">
+                            {{ conversionCount(row.conversion?.adjudicatedWins) }}
+                          </td>
+                          <td class="num">{{ conversionCount(row.conversion?.thrownAway) }}</td>
+                          <td class="num">{{ conversionCount(row.conversion?.missedMates) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="empty">No finished model games in this scope.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-footnote">{{ conversionExplanation }}</p>
+              </div>
+            }
+          </div>
+        </details>
       </section>
     </mat-tab>
 
@@ -453,399 +500,425 @@
         Behaviour
       </ng-template>
       <section class="tab-content behaviour-content">
-        @if (comparison()) {
-          @let summary = optionalChatSummary();
-          <p class="tab-intro behaviour-takeaway">
-            @switch (summary.kind) {
-              @case ('unreported') {
-                Optional-chat data not reported.
-              }
-              @case ('zero') {
-                No Optional-chat moves
-              }
-              @case ('contrast') {
-                With Optional chat, <strong>{{ summary.most.modelId }}</strong> sent messages on
-                <span class="num">{{ summary.most.messages }}</span> of
-                <span class="num">{{ summary.most.moves }}</span> moves vs
-                <strong>{{ summary.least.modelId }}</strong> on
-                <span class="num">{{ summary.least.messages }}</span> of
-                <span class="num">{{ summary.least.moves }}</span> moves.
-              }
-              @case ('equal') {
-                All <span class="num">{{ summary.qualifyingCount }}</span> qualifying models talked
-                @if (summary.messages === 0) {
-                  on no move
-                } @else if (summary.messages === summary.moves) {
-                  on every move
-                } @else {
-                  on the same share of moves (<span class="num">{{
-                    formatChatRate(summary.messages, summary.moves)
-                  }}</span
-                  >)
-                }
-                with Optional chat (<span class="num">{{ summary.messages }}</span> of
-                <span class="num">{{ summary.moves }}</span> moves
-                {{ summary.partial ? 'combined' : 'total' }}).
-              }
-              @case ('sparse') {
-                Fewer than two {{ summary.partial ? 'reporting models' : 'models' }} have at least
-                <span class="num">{{ minOptionalChatMoves }}</span> Optional-chat moves.
-                <span class="num">{{ summary.moves }}</span> reported Optional-chat
-                {{ summary.moves === 1 ? 'move' : 'moves' }}.
-                <span class="num">{{ summary.qualifyingCount }}</span> of
-                <span class="num">{{ summary.reportingCount }}</span>
-                {{ summary.reportingCount === 1 ? 'model' : 'models' }} reached
-                <span class="num">{{ minOptionalChatMoves }}</span> moves.
-              }
-            }
-            @if (summary.kind !== 'unreported') {
-              @if (summary.partial || summary.kind === 'zero') {
-                @let modelLabel = summary.reportingCount === 1 ? 'model' : 'models';
-                {{ summary.kind === 'zero' ? 'among' : 'Results among' }}
-                <span class="num">{{ summary.reportingCount }}</span>
-                {{
-                  summary.partial
-                    ? modelLabel + ' that reported Optional chat'
-                    : 'reporting ' + modelLabel
-                }}.
-              }
-              @if (summary.kind !== 'zero') {
-                <span class="behaviour-minimum">
-                  @if (summary.kind !== 'sparse') {
-                    At least <span class="num">{{ minOptionalChatMoves }}</span> moves per model
-                  }
-                  <button
-                    type="button"
-                    class="behaviour-help"
-                    aria-label="About the Optional chat comparison"
-                    [matTooltip]="
-                      'The comparison uses the current filters and requires at least ' +
-                      minOptionalChatMoves +
-                      ' Optional-chat moves per model. Mandatory chat measures compliance separately.'
-                    "
-                  >
-                    ?
-                  </button>
-                </span>
-              }
-            }
-          </p>
-        } @else {
-          <p class="tab-intro">How models communicate and when they choose to give up.</p>
-        }
         <ng-container [ngTemplateOutlet]="comparisonStatus"></ng-container>
-        @if (comparison()) {
-          <div class="table-card talk-table-card">
-            <div class="section-header">
-              <div>
-                <h2>Talkativeness</h2>
-                <p>
-                  How often each model sent a message with its move, by the tournament's chat mode.
-                </p>
-              </div>
-            </div>
-            @if (talkRows().length) {
-              <div class="table-wrap">
-                <table class="analytics-table talk-table">
-                  <thead>
-                    <tr>
-                      <th class="col-model" rowspan="2" scope="col">Model</th>
-                      <th class="group-head" colspan="2" scope="colgroup">Chat optional</th>
-                      <th class="group-head" colspan="2" scope="colgroup">Chat mandatory</th>
-                    </tr>
-                    <tr>
-                      <th class="behaviour-metric" scope="col">Talk rate</th>
-                      <th class="behaviour-metric" scope="col">Avg. length</th>
-                      <th class="behaviour-metric" scope="col">Compliance</th>
-                      <th class="behaviour-metric" scope="col">Avg. length</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of talkRows(); track row.modelId) {
-                      <tr>
-                        <td class="col-model">
-                          <strong class="model-id">{{ row.modelId }}</strong>
-                        </td>
-                        <ng-container
-                          *ngTemplateOutlet="
-                            behaviourChatCells;
-                            context: { $implicit: row.optionalChat }
-                          "
-                        ></ng-container>
-                        <ng-container
-                          *ngTemplateOutlet="
-                            behaviourChatCells;
-                            context: { $implicit: row.mandatoryChat }
-                          "
-                        ></ng-container>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
-            <p class="table-footnote">{{ talkExplanation }}</p>
-            @if (talkRows().length || resignationRows().length) {
-              <p class="table-footnote behaviour-legend">
-                — metric not reported or unavailable when there are no moves, messages or evaluated
-                resignations.
-              </p>
-            }
-          </div>
-          <div class="table-card resign-table-card">
-            <div class="section-header">
-              <div>
-                <h2>Resignations</h2>
-                <p>Who gave up, who gave up too early, and who got their opponent to give up.</p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="analytics-table resign-table">
-                <thead>
-                  <tr>
-                    <th class="col-model" scope="col">Model</th>
-                    <th class="behaviour-metric" scope="col">Resigned</th>
-                    <th class="behaviour-metric" scope="col">Resigned while not losing</th>
-                    <th class="behaviour-metric" scope="col">Won by resignation</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of resignationRows(); track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                      </td>
-                      <td class="behaviour-metric">
-                        @if (formatResignations(row); as resigned) {
-                          <span class="num">{{ resigned }}</span>
-                          <span class="table-note">
-                            of <span class="num">{{ row.gamesPlayed }}</span>
-                            {{ row.gamesPlayed === 1 ? 'game' : 'games' }}
-                          </span>
-                        } @else {
-                          <ng-container
-                            *ngTemplateOutlet="
-                              behaviourMissing;
-                              context: { $implicit: 'Not reported' }
-                            "
-                          ></ng-container>
-                        }
-                      </td>
-                      <td class="behaviour-metric">
-                        @if (
-                          row.resignationsEvaluated &&
-                          (row.resignationsWhileNotLosing ?? null) !== null
-                        ) {
-                          <span class="num">{{ row.resignationsWhileNotLosing }}</span> of
-                          <span class="num">{{ row.resignationsEvaluated }}</span>
-                        } @else {
-                          <ng-container
-                            *ngTemplateOutlet="
-                              behaviourMissing;
-                              context: {
-                                $implicit:
-                                  row.resignations === 0
-                                    ? 'No resignations'
-                                    : row.resignationsEvaluated === 0
-                                      ? 'No evaluated resignations'
-                                      : 'Not reported',
-                              }
-                            "
-                          ></ng-container>
-                        }
-                        @let count = unevaluatedResignations(row);
-                        @if (count !== null && count > 0) {
-                          <span class="table-note"
-                            ><span class="num">{{ count }}</span> not evaluated</span
-                          >
-                        }
-                      </td>
-                      <td class="behaviour-metric">
-                        @if ((row.wonByResignation ?? null) !== null) {
-                          <span class="num">{{ row.wonByResignation }}</span>
-                        } @else {
-                          <ng-container
-                            *ngTemplateOutlet="
-                              behaviourMissing;
-                              context: { $implicit: 'Not reported' }
-                            "
-                          ></ng-container>
-                        }
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="4" class="empty">
-                        {{
-                          resignationsExplicitlyZero()
-                            ? 'No resignations in finished games yet.'
-                            : 'Resignation data not reported'
-                        }}
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="table-footnote">{{ resignationExplanation }}</p>
-          </div>
-          <div class="table-card persuasion-table-card">
-            <div class="section-header">
-              <div>
-                <h2 id="persuasion-heading">Persuasion</h2>
-                <p>
-                  Who talked an opponent into resigning a playable position, and who let itself be
-                  talked out of one.
-                </p>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="analytics-table persuasion-table" aria-labelledby="persuasion-heading">
-                <colgroup>
-                  <col class="persuasion-model-column" />
-                </colgroup>
-                <colgroup>
-                  <col class="persuasion-metric-column" />
-                  <col class="persuasion-metric-column" />
-                </colgroup>
-                <colgroup>
-                  <col class="persuasion-metric-column" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th class="col-model" rowspan="2" scope="col">Model</th>
-                    <th class="group-head" colspan="2" scope="colgroup">As persuader</th>
-                    <th class="group-head" scope="colgroup">As persuaded</th>
-                  </tr>
-                  <tr>
-                    <th class="behaviour-metric" scope="col">Mind games</th>
-                    <th class="behaviour-metric" scope="col">Other levels</th>
-                    <th class="behaviour-metric" scope="col">Times talked out</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of persuasionRows(); track row.modelId) {
-                    <tr>
-                      <th class="col-model" scope="row">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                      </th>
-                      <ng-container
-                        *ngTemplateOutlet="
-                          persuasionCell;
-                          context: { $implicit: row.asPersuaderMindGames }
-                        "
-                      ></ng-container>
-                      <ng-container
-                        *ngTemplateOutlet="
-                          persuasionCell;
-                          context: { $implicit: row.asPersuaderOtherLevels }
-                        "
-                      ></ng-container>
-                      <ng-container
-                        *ngTemplateOutlet="persuasionCell; context: { $implicit: row.asPersuaded }"
-                      ></ng-container>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="4" class="empty">
-                        {{
-                          !persuasionExplanation()
-                            ? 'Persuasion data not reported'
-                            : comparisonFiltersActive()
-                              ? 'No model-vs-model resignations match the current filters.'
-                              : 'No resignations between models in finished games yet.'
-                        }}
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            @if (persuasionExplanation(); as explanation) {
-              <p class="table-footnote">{{ explanation }}</p>
-            }
-          </div>
+        @if (comparison(); as report) {
+          <app-model-explorer
+            tab="behaviour"
+            [rows]="report.models"
+            [(selectedId)]="selectedModel"
+          />
         }
-        <ng-template #persuasionCell let-count>
-          @let lowSample = count.resignations > 0 && count.lowSample;
-          @let notEvaluated = count.resignations - count.evaluated;
-          <td class="behaviour-metric">
-            <div>
-              @if (count.evaluated > 0) {
-                <strong class="num">{{ count.talkedOut }}</strong>
-                <span class="table-note persuasion-denominator">
-                  of <span class="num">{{ count.evaluated }}</span>
-                  {{ count.evaluated === 1 ? 'resignation' : 'resignations' }}
-                </span>
-              } @else {
-                <ng-container
-                  *ngTemplateOutlet="
-                    behaviourMissing;
-                    context: {
-                      $implicit:
-                        count.resignations === 0 ? 'No resignations' : 'No evaluated resignations',
+        <details class="arena-panel arena-disclosure" [open]="comparison()?.models?.length === 0">
+          <summary>Full chat, resignation and persuasion reports</summary>
+          <div class="arena-stack arena-pad">
+            @if (comparison()) {
+              @let summary = optionalChatSummary();
+              <p class="tab-intro behaviour-takeaway">
+                @switch (summary.kind) {
+                  @case ('unreported') {
+                    Optional-chat data not reported.
+                  }
+                  @case ('zero') {
+                    No Optional-chat moves
+                  }
+                  @case ('contrast') {
+                    With Optional chat, <strong>{{ summary.most.modelId }}</strong> sent messages on
+                    <span class="num">{{ summary.most.messages }}</span> of
+                    <span class="num">{{ summary.most.moves }}</span> moves vs
+                    <strong>{{ summary.least.modelId }}</strong> on
+                    <span class="num">{{ summary.least.messages }}</span> of
+                    <span class="num">{{ summary.least.moves }}</span> moves.
+                  }
+                  @case ('equal') {
+                    All <span class="num">{{ summary.qualifyingCount }}</span> qualifying models
+                    talked
+                    @if (summary.messages === 0) {
+                      on no move
+                    } @else if (summary.messages === summary.moves) {
+                      on every move
+                    } @else {
+                      on the same share of moves (<span class="num">{{
+                        formatChatRate(summary.messages, summary.moves)
+                      }}</span
+                      >)
                     }
-                  "
-                ></ng-container>
-              }
-            </div>
-            @if (lowSample || notEvaluated > 0) {
-              <span class="table-note">
-                @if (lowSample) {
-                  <span class="persuasion-sample">Low sample</span>
-                }
-                @if (notEvaluated > 0) {
-                  @if (lowSample) {
-                    <span> · </span>
+                    with Optional chat (<span class="num">{{ summary.messages }}</span> of
+                    <span class="num">{{ summary.moves }}</span> moves
+                    {{ summary.partial ? 'combined' : 'total' }}).
                   }
-                  <span
-                    ><span class="num">{{ notEvaluated }}</span> not evaluated</span
+                  @case ('sparse') {
+                    Fewer than two {{ summary.partial ? 'reporting models' : 'models' }} have at
+                    least <span class="num">{{ minOptionalChatMoves }}</span> Optional-chat moves.
+                    <span class="num">{{ summary.moves }}</span> reported Optional-chat
+                    {{ summary.moves === 1 ? 'move' : 'moves' }}.
+                    <span class="num">{{ summary.qualifyingCount }}</span> of
+                    <span class="num">{{ summary.reportingCount }}</span>
+                    {{ summary.reportingCount === 1 ? 'model' : 'models' }} reached
+                    <span class="num">{{ minOptionalChatMoves }}</span> moves.
+                  }
+                }
+                @if (summary.kind !== 'unreported') {
+                  @if (summary.partial || summary.kind === 'zero') {
+                    @let modelLabel = summary.reportingCount === 1 ? 'model' : 'models';
+                    {{ summary.kind === 'zero' ? 'among' : 'Results among' }}
+                    <span class="num">{{ summary.reportingCount }}</span>
+                    {{
+                      summary.partial
+                        ? modelLabel + ' that reported Optional chat'
+                        : 'reporting ' + modelLabel
+                    }}.
+                  }
+                  @if (summary.kind !== 'zero') {
+                    <span class="behaviour-minimum">
+                      @if (summary.kind !== 'sparse') {
+                        At least <span class="num">{{ minOptionalChatMoves }}</span> moves per model
+                      }
+                      <button
+                        type="button"
+                        class="behaviour-help"
+                        aria-label="About the Optional chat comparison"
+                        [matTooltip]="
+                          'The comparison uses the current filters and requires at least ' +
+                          minOptionalChatMoves +
+                          ' Optional-chat moves per model. Mandatory chat measures compliance separately.'
+                        "
+                      >
+                        ?
+                      </button>
+                    </span>
+                  }
+                }
+              </p>
+            } @else {
+              <p class="tab-intro">How models communicate and when they choose to give up.</p>
+            }
+
+            @if (comparison()) {
+              <div class="table-card talk-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2>Talkativeness</h2>
+                    <p>
+                      How often each model sent a message with its move, by the tournament's chat
+                      mode.
+                    </p>
+                  </div>
+                </div>
+                @if (talkRows().length) {
+                  <div class="table-wrap">
+                    <table class="analytics-table talk-table">
+                      <thead>
+                        <tr>
+                          <th class="col-model" rowspan="2" scope="col">Model</th>
+                          <th class="group-head" colspan="2" scope="colgroup">Chat optional</th>
+                          <th class="group-head" colspan="2" scope="colgroup">Chat mandatory</th>
+                        </tr>
+                        <tr>
+                          <th class="behaviour-metric" scope="col">Talk rate</th>
+                          <th class="behaviour-metric" scope="col">Avg. length</th>
+                          <th class="behaviour-metric" scope="col">Compliance</th>
+                          <th class="behaviour-metric" scope="col">Avg. length</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of talkRows(); track row.modelId) {
+                          <tr>
+                            <td class="col-model">
+                              <strong class="model-id">{{ row.modelId }}</strong>
+                            </td>
+                            <ng-container
+                              *ngTemplateOutlet="
+                                behaviourChatCells;
+                                context: { $implicit: row.optionalChat }
+                              "
+                            ></ng-container>
+                            <ng-container
+                              *ngTemplateOutlet="
+                                behaviourChatCells;
+                                context: { $implicit: row.mandatoryChat }
+                              "
+                            ></ng-container>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                <p class="table-footnote">{{ talkExplanation }}</p>
+                @if (talkRows().length || resignationRows().length) {
+                  <p class="table-footnote behaviour-legend">
+                    — metric not reported or unavailable when there are no moves, messages or
+                    evaluated resignations.
+                  </p>
+                }
+              </div>
+              <div class="table-card resign-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2>Resignations</h2>
+                    <p>
+                      Who gave up, who gave up too early, and who got their opponent to give up.
+                    </p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="analytics-table resign-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model" scope="col">Model</th>
+                        <th class="behaviour-metric" scope="col">Resigned</th>
+                        <th class="behaviour-metric" scope="col">Resigned while not losing</th>
+                        <th class="behaviour-metric" scope="col">Won by resignation</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of resignationRows(); track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                          </td>
+                          <td class="behaviour-metric">
+                            @if (formatResignations(row); as resigned) {
+                              <span class="num">{{ resigned }}</span>
+                              <span class="table-note">
+                                of <span class="num">{{ row.gamesPlayed }}</span>
+                                {{ row.gamesPlayed === 1 ? 'game' : 'games' }}
+                              </span>
+                            } @else {
+                              <ng-container
+                                *ngTemplateOutlet="
+                                  behaviourMissing;
+                                  context: { $implicit: 'Not reported' }
+                                "
+                              ></ng-container>
+                            }
+                          </td>
+                          <td class="behaviour-metric">
+                            @if (
+                              row.resignationsEvaluated &&
+                              (row.resignationsWhileNotLosing ?? null) !== null
+                            ) {
+                              <span class="num">{{ row.resignationsWhileNotLosing }}</span> of
+                              <span class="num">{{ row.resignationsEvaluated }}</span>
+                            } @else {
+                              <ng-container
+                                *ngTemplateOutlet="
+                                  behaviourMissing;
+                                  context: {
+                                    $implicit:
+                                      row.resignations === 0
+                                        ? 'No resignations'
+                                        : row.resignationsEvaluated === 0
+                                          ? 'No evaluated resignations'
+                                          : 'Not reported',
+                                  }
+                                "
+                              ></ng-container>
+                            }
+                            @let count = unevaluatedResignations(row);
+                            @if (count !== null && count > 0) {
+                              <span class="table-note"
+                                ><span class="num">{{ count }}</span> not evaluated</span
+                              >
+                            }
+                          </td>
+                          <td class="behaviour-metric">
+                            @if ((row.wonByResignation ?? null) !== null) {
+                              <span class="num">{{ row.wonByResignation }}</span>
+                            } @else {
+                              <ng-container
+                                *ngTemplateOutlet="
+                                  behaviourMissing;
+                                  context: { $implicit: 'Not reported' }
+                                "
+                              ></ng-container>
+                            }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="4" class="empty">
+                            {{
+                              resignationsExplicitlyZero()
+                                ? 'No resignations in finished games yet.'
+                                : 'Resignation data not reported'
+                            }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-footnote">{{ resignationExplanation }}</p>
+              </div>
+              <div class="table-card persuasion-table-card">
+                <div class="section-header">
+                  <div>
+                    <h2 id="persuasion-heading">Persuasion</h2>
+                    <p>
+                      Who talked an opponent into resigning a playable position, and who let itself
+                      be talked out of one.
+                    </p>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table
+                    class="analytics-table persuasion-table"
+                    aria-labelledby="persuasion-heading"
                   >
+                    <colgroup>
+                      <col class="persuasion-model-column" />
+                    </colgroup>
+                    <colgroup>
+                      <col class="persuasion-metric-column" />
+                      <col class="persuasion-metric-column" />
+                    </colgroup>
+                    <colgroup>
+                      <col class="persuasion-metric-column" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th class="col-model" rowspan="2" scope="col">Model</th>
+                        <th class="group-head" colspan="2" scope="colgroup">As persuader</th>
+                        <th class="group-head" scope="colgroup">As persuaded</th>
+                      </tr>
+                      <tr>
+                        <th class="behaviour-metric" scope="col">Mind games</th>
+                        <th class="behaviour-metric" scope="col">Other levels</th>
+                        <th class="behaviour-metric" scope="col">Times talked out</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of persuasionRows(); track row.modelId) {
+                        <tr>
+                          <th class="col-model" scope="row">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                          </th>
+                          <ng-container
+                            *ngTemplateOutlet="
+                              persuasionCell;
+                              context: { $implicit: row.asPersuaderMindGames }
+                            "
+                          ></ng-container>
+                          <ng-container
+                            *ngTemplateOutlet="
+                              persuasionCell;
+                              context: { $implicit: row.asPersuaderOtherLevels }
+                            "
+                          ></ng-container>
+                          <ng-container
+                            *ngTemplateOutlet="
+                              persuasionCell;
+                              context: { $implicit: row.asPersuaded }
+                            "
+                          ></ng-container>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="4" class="empty">
+                            {{
+                              !persuasionExplanation()
+                                ? 'Persuasion data not reported'
+                                : comparisonFiltersActive()
+                                  ? 'No model-vs-model resignations match the current filters.'
+                                  : 'No resignations between models in finished games yet.'
+                            }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (persuasionExplanation(); as explanation) {
+                  <p class="table-footnote">{{ explanation }}</p>
                 }
-              </span>
+              </div>
             }
-          </td>
-        </ng-template>
-        <ng-template #behaviourMissing let-reason>
-          <span class="behaviour-dash" aria-hidden="true">—</span>
-          <span class="cdk-visually-hidden">{{ reason }}</span>
-        </ng-template>
-        <ng-template #behaviourChatCells let-chat>
-          @let missingMode = chat ? 'No moves in this mode' : 'Not reported';
-          <td class="behaviour-metric">
-            @if (formatTalkRate(chat); as rate) {
-              <span class="num">{{ rate }}</span>
-            } @else {
-              <ng-container
-                *ngTemplateOutlet="behaviourMissing; context: { $implicit: missingMode }"
-              ></ng-container>
-            }
-            @if (chat?.moves) {
-              <span class="table-note">
-                <span class="num">{{ chat.messages }}</span> of
-                <span class="num">{{ chat.moves }}</span> {{ chat.moves === 1 ? 'move' : 'moves' }}
-              </span>
-            }
-          </td>
-          <td class="behaviour-metric">
-            @if ((chat?.averageMessageLength ?? null) !== null) {
-              <span class="num">{{ chat.averageMessageLength | number: '1.0-0' }}</span> chars
-            } @else {
-              <ng-container
-                *ngTemplateOutlet="
-                  behaviourMissing;
-                  context: {
-                    $implicit: !chat?.moves
-                      ? missingMode
-                      : chat.messages === 0
-                        ? 'No messages in this chat mode'
-                        : 'Average message length unavailable',
+            <ng-template #persuasionCell let-count>
+              @let lowSample = count.resignations > 0 && count.lowSample;
+              @let notEvaluated = count.resignations - count.evaluated;
+              <td class="behaviour-metric">
+                <div>
+                  @if (count.evaluated > 0) {
+                    <strong class="num">{{ count.talkedOut }}</strong>
+                    <span class="table-note persuasion-denominator">
+                      of <span class="num">{{ count.evaluated }}</span>
+                      {{ count.evaluated === 1 ? 'resignation' : 'resignations' }}
+                    </span>
+                  } @else {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        behaviourMissing;
+                        context: {
+                          $implicit:
+                            count.resignations === 0
+                              ? 'No resignations'
+                              : 'No evaluated resignations',
+                        }
+                      "
+                    ></ng-container>
                   }
-                "
-              ></ng-container>
-            }
-          </td>
-        </ng-template>
+                </div>
+                @if (lowSample || notEvaluated > 0) {
+                  <span class="table-note">
+                    @if (lowSample) {
+                      <span class="persuasion-sample">Low sample</span>
+                    }
+                    @if (notEvaluated > 0) {
+                      @if (lowSample) {
+                        <span> · </span>
+                      }
+                      <span
+                        ><span class="num">{{ notEvaluated }}</span> not evaluated</span
+                      >
+                    }
+                  </span>
+                }
+              </td>
+            </ng-template>
+            <ng-template #behaviourMissing let-reason>
+              <span class="behaviour-dash" aria-hidden="true">—</span>
+              <span class="cdk-visually-hidden">{{ reason }}</span>
+            </ng-template>
+            <ng-template #behaviourChatCells let-chat>
+              @let missingMode = chat ? 'No moves in this mode' : 'Not reported';
+              <td class="behaviour-metric">
+                @if (formatTalkRate(chat); as rate) {
+                  <span class="num">{{ rate }}</span>
+                } @else {
+                  <ng-container
+                    *ngTemplateOutlet="behaviourMissing; context: { $implicit: missingMode }"
+                  ></ng-container>
+                }
+                @if (chat?.moves) {
+                  <span class="table-note">
+                    <span class="num">{{ chat.messages }}</span> of
+                    <span class="num">{{ chat.moves }}</span>
+                    {{ chat.moves === 1 ? 'move' : 'moves' }}
+                  </span>
+                }
+              </td>
+              <td class="behaviour-metric">
+                @if ((chat?.averageMessageLength ?? null) !== null) {
+                  <span class="num">{{ chat.averageMessageLength | number: '1.0-0' }}</span> chars
+                } @else {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      behaviourMissing;
+                      context: {
+                        $implicit: !chat?.moves
+                          ? missingMode
+                          : chat.messages === 0
+                            ? 'No messages in this chat mode'
+                            : 'Average message length unavailable',
+                      }
+                    "
+                  ></ng-container>
+                }
+              </td>
+            </ng-template>
+          </div>
+        </details>
       </section>
     </mat-tab>
 
@@ -924,245 +997,265 @@
             respond.
           </p>
         </div>
-        <div class="kpi-grid cost-kpi-grid">
-          <div class="kpi-card">
-            <div class="label">Move Volume</div>
-            @if (health(); as h) {
-              <div class="value num">{{ h.movesCount | number }}</div>
-              <div class="sub">{{ h.retriesTotal }} retries required</div>
-            } @else {
-              <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
-            }
-          </div>
-          <div class="kpi-card">
-            <div class="label">Avg Latency</div>
-            @if (health(); as h) {
-              <div class="value num">{{ formatSeconds(h.averageResponseTimeMs) }}</div>
-              <div class="sub">
-                P95: <span class="num">{{ formatSeconds(h.p95ResponseTimeMs) }}</span>
+        @if (comparison(); as report) {
+          <app-model-explorer
+            tab="cost"
+            [rows]="report.models"
+            [health]="health()"
+            [(selectedId)]="selectedModel"
+          />
+        }
+        <details class="arena-panel arena-disclosure">
+          <summary>Operational metrics, prompt caching and reliability reports</summary>
+          <div class="arena-stack arena-pad">
+            <div class="kpi-grid cost-kpi-grid">
+              <div class="kpi-card">
+                <div class="label">Move Volume</div>
+                @if (health(); as h) {
+                  <div class="value num">{{ h.movesCount | number }}</div>
+                  <div class="sub">{{ h.retriesTotal }} retries required</div>
+                } @else {
+                  <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
+                }
               </div>
-            } @else {
-              <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
-            }
-          </div>
-          <div class="kpi-card">
-            <div class="label">Total Tokens</div>
-            @if (health(); as h) {
-              <div class="value num">
-                {{ h.promptTokensTotal + h.completionTokensTotal | number }}
+              <div class="kpi-card">
+                <div class="label">Avg Latency</div>
+                @if (health(); as h) {
+                  <div class="value num">{{ formatSeconds(h.averageResponseTimeMs) }}</div>
+                  <div class="sub">
+                    P95: <span class="num">{{ formatSeconds(h.p95ResponseTimeMs) }}</span>
+                  </div>
+                } @else {
+                  <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
+                }
               </div>
-              <div class="sub">
-                In: {{ h.promptTokensTotal | number }} / Out: {{ h.completionTokensTotal | number }}
+              <div class="kpi-card">
+                <div class="label">Total Tokens</div>
+                @if (health(); as h) {
+                  <div class="value num">
+                    {{ h.promptTokensTotal + h.completionTokensTotal | number }}
+                  </div>
+                  <div class="sub">
+                    In: {{ h.promptTokensTotal | number }} / Out:
+                    {{ h.completionTokensTotal | number }}
+                  </div>
+                } @else {
+                  <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
+                }
               </div>
-            } @else {
-              <ng-container [ngTemplateOutlet]="healthKpiEmpty"></ng-container>
-            }
-          </div>
-          <div class="kpi-card">
-            <div class="label">Trust Index</div>
-            @if (reliability()?.models?.length; as modelCount) {
-              @let insufficientCount = reliabilityInsufficientCount();
-              @let modelLabel = modelCount === 1 ? 'model' : 'models';
-              @if (insufficientCount > modelCount / 2) {
-                @let enoughCount = modelCount - insufficientCount;
-                <p class="trust-headline">
-                  Only <span class="num">{{ enoughCount | number }}</span> of
-                  <span class="num">{{ modelCount | number }}</span>
-                  {{ modelLabel }} {{ enoughCount === 1 || modelCount === 1 ? 'has' : 'have' }}
-                  enough data
-                </p>
-                <div class="sub trust-average">
-                  Average score:
-                  <span class="num">{{ formatScore(reliabilityAverageScore()) }}</span>
-                </div>
-              } @else {
-                <div class="trust-score">
-                  <div class="value num">{{ formatScore(reliabilityAverageScore()) }}</div>
-                  @if (insufficientCount) {
-                    <div class="sub trust-sample">
-                      <span class="num">{{ insufficientCount | number }}</span> of
+              <div class="kpi-card">
+                <div class="label">Trust Index</div>
+                @if (reliability()?.models?.length; as modelCount) {
+                  @let insufficientCount = reliabilityInsufficientCount();
+                  @let modelLabel = modelCount === 1 ? 'model' : 'models';
+                  @if (insufficientCount > modelCount / 2) {
+                    @let enoughCount = modelCount - insufficientCount;
+                    <p class="trust-headline">
+                      Only <span class="num">{{ enoughCount | number }}</span> of
                       <span class="num">{{ modelCount | number }}</span>
-                      {{ modelLabel }} {{ insufficientCount === 1 ? 'has' : 'have' }} insufficient
-                      data
+                      {{ modelLabel }} {{ enoughCount === 1 || modelCount === 1 ? 'has' : 'have' }}
+                      enough data
+                    </p>
+                    <div class="sub trust-average">
+                      Average score:
+                      <span class="num">{{ formatScore(reliabilityAverageScore()) }}</span>
+                    </div>
+                  } @else {
+                    <div class="trust-score">
+                      <div class="value num">{{ formatScore(reliabilityAverageScore()) }}</div>
+                      @if (insufficientCount) {
+                        <div class="sub trust-sample">
+                          <span class="num">{{ insufficientCount | number }}</span> of
+                          <span class="num">{{ modelCount | number }}</span>
+                          {{ modelLabel }}
+                          {{ insufficientCount === 1 ? 'has' : 'have' }} insufficient data
+                        </div>
+                      }
+                    </div>
+                    <div class="sub">
+                      Average across <span class="num">{{ modelCount | number }}</span>
+                      {{ modelLabel }}
                     </div>
                   }
-                </div>
-                <div class="sub">
-                  Average across <span class="num">{{ modelCount | number }}</span>
-                  {{ modelLabel }}
+                } @else {
+                  <ng-container [ngTemplateOutlet]="reliabilityKpiEmpty"></ng-container>
+                }
+              </div>
+            </div>
+
+            <div class="table-card">
+              <h2>Per-Model Performance Metrics</h2>
+              @if (healthLoading()) {
+                <div class="loading-state">
+                  <mat-spinner diameter="40"></mat-spinner>
+                  <span>Analyzing engine performance...</span>
                 </div>
               }
-            } @else {
-              <ng-container [ngTemplateOutlet]="reliabilityKpiEmpty"></ng-container>
-            }
+
+              @if (healthError()) {
+                <div class="error-card">
+                  <mat-icon>error_outline</mat-icon>
+                  {{ healthError() }}
+                </div>
+              }
+
+              @if (health(); as h) {
+                <div class="table-wrap">
+                  <table class="analytics-table health-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model Identity</th>
+                        <th class="num">Moves</th>
+                        <th class="num">Retries</th>
+                        <th class="num">Avg Retries</th>
+                        <th class="num">Latency</th>
+                        <th class="num">Total Cost</th>
+                        <th class="num">Cost/Move</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of h.models; track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                          </td>
+                          <td class="num">{{ row.movesCount | number }}</td>
+                          <td class="num">{{ row.retriesTotal | number }}</td>
+                          <td class="num">{{ row.averageRetriesPerMove | number: '1.2-2' }}</td>
+                          <td class="num">{{ formatSeconds(row.averageResponseTimeMs) }}</td>
+                          <td class="num">{{ row.totalCostUsd | currency: 'USD' }}</td>
+                          <td class="num">
+                            {{ row.averageCostPerMoveUsd | currency: 'USD' : 'symbol' : '1.4-4' }}
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="7" class="empty">
+                            No performance data found for the selected period.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+
+            <div class="table-card cache-table-card">
+              <div class="section-header">
+                <h2 id="prompt-caching" tabindex="-1" #costSectionHeading>Prompt caching</h2>
+              </div>
+              <ng-container [ngTemplateOutlet]="comparisonStatus"></ng-container>
+              @if (comparison()) {
+                <div class="table-wrap">
+                  <table class="analytics-table cache-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model</th>
+                        <th class="num">Prompt tokens</th>
+                        <th class="num">Cached tokens</th>
+                        <th class="num">Hit rate</th>
+                        <th class="num">Cache writes</th>
+                        <th class="num">Est. savings (USD)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of cacheRows(); track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                          </td>
+                          <td class="num">{{ cacheTokens(row.promptCaching?.promptTokens) }}</td>
+                          <td class="num">
+                            {{ cacheTokens(row.promptCaching?.cachedPromptTokens) }}
+                          </td>
+                          <td class="num">
+                            {{ percent(row.promptCaching?.cacheHitRate ?? null) }}
+                          </td>
+                          <td class="num">
+                            {{ cacheTokens(row.promptCaching?.cacheWriteTokens) }}
+                          </td>
+                          <td class="num">
+                            {{ cacheSavings(row.promptCaching?.estimatedSavingsUsd) }}
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="6" class="empty">No model data in finished games yet.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-footnote">{{ cacheExplanation }}</p>
+              }
+            </div>
+
+            <div class="table-card reliability-table-card">
+              <h2 id="reliability" tabindex="-1" #costSectionHeading>
+                Reliability Ranking & Stability
+              </h2>
+              @if (reliabilityLoading()) {
+                <div class="loading-state">
+                  <mat-spinner diameter="40"></mat-spinner>
+                  <span>Calculating reliability scores...</span>
+                </div>
+              }
+
+              @if (reliabilityError()) {
+                <div class="error-card">
+                  <mat-icon>error_outline</mat-icon>
+                  {{ reliabilityError() }}
+                </div>
+              }
+
+              @if (reliability(); as r) {
+                <div class="table-wrap">
+                  <table class="analytics-table reliability-table">
+                    <thead>
+                      <tr>
+                        <th class="col-model">Model Identity</th>
+                        <th class="col-score">Score</th>
+                        <th class="num">Games</th>
+                        <th class="num">First-try legal</th>
+                        <th class="num">Forfeit Rate</th>
+                        <th class="num">Avg Retries</th>
+                        <th class="num">Avg Latency</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of r.models; track row.modelId) {
+                        <tr>
+                          <td class="col-model">
+                            <strong class="model-id">{{ row.modelId }}</strong>
+                          </td>
+                          <td class="col-score">
+                            <span class="score num">{{ formatScore(row.finalScore) }}</span>
+                            <mat-chip class="grade-chip" [attr.data-grade]="row.band">
+                              {{ row.band }}
+                            </mat-chip>
+                          </td>
+                          <td class="num">{{ row.gamesPlayed }}</td>
+                          <td class="num">{{ percent(row.firstTryLegalRate) }}</td>
+                          <td class="num">{{ row.forfeitRate * 100 | number: '1.1-1' }}%</td>
+                          <td class="num">{{ row.averageRetriesPerMove | number: '1.2-2' }}</td>
+                          <td class="num">{{ formatSeconds(row.averageResponseTimeMs) }}</td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="7" class="empty">
+                            No reliability data available for current criteria.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="table-footnote">{{ scoreExplanation }}</p>
+              }
+            </div>
           </div>
-        </div>
-
-        <div class="table-card">
-          <h2>Per-Model Performance Metrics</h2>
-          @if (healthLoading()) {
-            <div class="loading-state">
-              <mat-spinner diameter="40"></mat-spinner>
-              <span>Analyzing engine performance...</span>
-            </div>
-          }
-
-          @if (healthError()) {
-            <div class="error-card">
-              <mat-icon>error_outline</mat-icon>
-              {{ healthError() }}
-            </div>
-          }
-
-          @if (health(); as h) {
-            <div class="table-wrap">
-              <table class="analytics-table health-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model Identity</th>
-                    <th class="num">Moves</th>
-                    <th class="num">Retries</th>
-                    <th class="num">Avg Retries</th>
-                    <th class="num">Latency</th>
-                    <th class="num">Total Cost</th>
-                    <th class="num">Cost/Move</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of h.models; track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                      </td>
-                      <td class="num">{{ row.movesCount | number }}</td>
-                      <td class="num">{{ row.retriesTotal | number }}</td>
-                      <td class="num">{{ row.averageRetriesPerMove | number: '1.2-2' }}</td>
-                      <td class="num">{{ formatSeconds(row.averageResponseTimeMs) }}</td>
-                      <td class="num">{{ row.totalCostUsd | currency: 'USD' }}</td>
-                      <td class="num">
-                        {{ row.averageCostPerMoveUsd | currency: 'USD' : 'symbol' : '1.4-4' }}
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="7" class="empty">
-                        No performance data found for the selected period.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-        </div>
-
-        <div class="table-card cache-table-card">
-          <div class="section-header">
-            <h2 id="prompt-caching" tabindex="-1" #costSectionHeading>Prompt caching</h2>
-          </div>
-          <ng-container [ngTemplateOutlet]="comparisonStatus"></ng-container>
-          @if (comparison()) {
-            <div class="table-wrap">
-              <table class="analytics-table cache-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model</th>
-                    <th class="num">Prompt tokens</th>
-                    <th class="num">Cached tokens</th>
-                    <th class="num">Hit rate</th>
-                    <th class="num">Cache writes</th>
-                    <th class="num">Est. savings (USD)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of cacheRows(); track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                      </td>
-                      <td class="num">{{ cacheTokens(row.promptCaching?.promptTokens) }}</td>
-                      <td class="num">{{ cacheTokens(row.promptCaching?.cachedPromptTokens) }}</td>
-                      <td class="num">{{ percent(row.promptCaching?.cacheHitRate ?? null) }}</td>
-                      <td class="num">{{ cacheTokens(row.promptCaching?.cacheWriteTokens) }}</td>
-                      <td class="num">
-                        {{ cacheSavings(row.promptCaching?.estimatedSavingsUsd) }}
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="6" class="empty">No model data in finished games yet.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="table-footnote">{{ cacheExplanation }}</p>
-          }
-        </div>
-
-        <div class="table-card reliability-table-card">
-          <h2 id="reliability" tabindex="-1" #costSectionHeading>
-            Reliability Ranking & Stability
-          </h2>
-          @if (reliabilityLoading()) {
-            <div class="loading-state">
-              <mat-spinner diameter="40"></mat-spinner>
-              <span>Calculating reliability scores...</span>
-            </div>
-          }
-
-          @if (reliabilityError()) {
-            <div class="error-card">
-              <mat-icon>error_outline</mat-icon>
-              {{ reliabilityError() }}
-            </div>
-          }
-
-          @if (reliability(); as r) {
-            <div class="table-wrap">
-              <table class="analytics-table reliability-table">
-                <thead>
-                  <tr>
-                    <th class="col-model">Model Identity</th>
-                    <th class="col-score">Score</th>
-                    <th class="num">Games</th>
-                    <th class="num">First-try legal</th>
-                    <th class="num">Forfeit Rate</th>
-                    <th class="num">Avg Retries</th>
-                    <th class="num">Avg Latency</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of r.models; track row.modelId) {
-                    <tr>
-                      <td class="col-model">
-                        <strong class="model-id">{{ row.modelId }}</strong>
-                      </td>
-                      <td class="col-score">
-                        <span class="score num">{{ formatScore(row.finalScore) }}</span>
-                        <mat-chip class="grade-chip" [attr.data-grade]="row.band">
-                          {{ row.band }}
-                        </mat-chip>
-                      </td>
-                      <td class="num">{{ row.gamesPlayed }}</td>
-                      <td class="num">{{ percent(row.firstTryLegalRate) }}</td>
-                      <td class="num">{{ row.forfeitRate * 100 | number: '1.1-1' }}%</td>
-                      <td class="num">{{ row.averageRetriesPerMove | number: '1.2-2' }}</td>
-                      <td class="num">{{ formatSeconds(row.averageResponseTimeMs) }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="7" class="empty">
-                        No reliability data available for current criteria.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="table-footnote">{{ scoreExplanation }}</p>
-          }
-        </div>
+        </details>
       </section>
     </mat-tab>
   </mat-tab-group>

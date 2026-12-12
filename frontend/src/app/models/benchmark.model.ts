@@ -26,6 +26,8 @@ export interface BenchmarkSummary {
   status: 'RUNNING' | 'PAUSED' | 'FINISHED' | 'CANCELLED';
   pauseReason: string | null;
   rerunOf: string | null;
+  /** Includes all recorded spend, even for cancelled or unfinished games. */
+  spendUsd?: number;
 }
 
 export interface BenchmarkScore {

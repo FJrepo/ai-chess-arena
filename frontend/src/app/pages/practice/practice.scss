@@ -1,33 +1,51 @@
-.practice-page {
-  max-width: var(--app-page-max-width);
-  margin-inline: auto;
-  padding: var(--app-page-gap);
+.arena-page {
+  --arena-detail-width: clamp(406px, 38%, 500px);
 }
-.table-scroll {
-  margin-block: var(--app-page-gap);
-  overflow-x: auto;
+.featured {
+  display: flex;
+  align-items: center;
+  gap: var(--app-page-gap);
+  min-height: 100%;
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--mat-sys-surface);
+.mini {
+  width: min(42%, 270px);
+  flex: none;
 }
-th,
-td {
-  text-align: start;
-  padding: var(--app-space-2) var(--app-space-4);
-  border-bottom: var(--app-rule-width) solid var(--app-table-rule);
+.arena-stack {
+  flex: 1;
 }
-.num {
-  text-align: end;
-}
-
-.stockfish-setup {
-  margin-block: var(--app-page-gap);
+h2,
+p {
+  margin: 0;
 }
 form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  display: grid;
   gap: var(--app-space-3);
+}
+mat-form-field {
+  width: 7rem;
+}
+.slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--mat-sys-primary);
+}
+.piece {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: var(--app-piece-white);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--app-space-1);
+  margin-right: var(--app-space-2);
+  vertical-align: middle;
+}
+.black {
+  background: var(--app-piece-black);
+}
+[role='alert'] {
+  color: var(--mat-sys-error);
+}
+td:not(:first-child) {
+  white-space: nowrap;
 }

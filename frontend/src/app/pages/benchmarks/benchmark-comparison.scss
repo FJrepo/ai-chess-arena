@@ -82,10 +82,9 @@
 
 .summary-table {
   th:first-child {
-    width: 55%;
+    width: 22%;
   }
 
-  tbody > tr > .num,
   .score-points > .num {
     font-size: var(--mat-sys-title-large-size);
     font-weight: 600;
@@ -227,19 +226,33 @@
   }
 }
 
-.matchup-note {
-  margin-block-end: var(--app-space-2);
+.swing-track {
+  position: relative;
+  width: 45%;
+  height: var(--app-space-3);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--app-space-1);
+  &::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    height: 100%;
+    width: 1px;
+    background: var(--mat-sys-outline);
+  }
+  i {
+    position: absolute;
+    left: 50%;
+    top: 20%;
+    height: 60%;
+    background: var(--mat-sys-primary);
+  }
+  .lower & i {
+    right: 50%;
+    left: auto;
+    background: var(--app-accent-info);
+  }
 }
-
-.other-matchups {
-  margin-block-start: var(--app-space-3);
-
-  &[open] .table-scroll {
-    margin-block-start: var(--app-space-2);
-  }
-
-  &:not([open]) .hide-matchups,
-  &[open] .show-matchups {
-    display: none;
-  }
+.arena-actions select {
+  max-width: var(--arena-detail-width);
 }
