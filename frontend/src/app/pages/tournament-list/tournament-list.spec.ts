@@ -111,6 +111,66 @@ describe('TournamentList', () => {
     }
   });
 
+  it('links to both the live final and the paused spend check without resuming either', async () => {
+    const t = tournament('Mixed', 'IN_PROGRESS', 3, 8, 4, '2026-03-01T10:00:00Z');
+    t.games[0].status = t.games[1].status = 'IN_PROGRESS';
+    t.games[1].bracketRound = 'Final';
+    t.games[2].status = t.games[3].status = 'PAUSED';
+    t.games[3].uncertainRequest = true;
+    t.games[2].totalCostUsd = 0.11;
+    t.games[0].totalCostUsd = 0.23;
+    const root = (await renderList([t])).routeNativeElement!;
+    expect(root.querySelector('.card-actions a[mat-flat-button]')?.getAttribute('href')).toBe(
+      '/games/Mixed-game-1',
+    );
+    const review = root.querySelector('.card-actions a[mat-stroked-button]');
+    expect(review?.getAttribute('href')).toBe('/games/Mixed-game-3');
+    expect(review?.textContent).toContain('Review spend');
+    expect(root.querySelector('.card-title a')?.getAttribute('href')).toBe('/tournaments/Mixed');
+    expect(root.querySelector('.recorded')?.textContent).toContain('$0.34');
+    expect(root.querySelector('.paused')?.textContent).toContain('2 paused');
+  });
+
+  it('does not infer an unconfirmed charge from a pause message', async () => {
+    const t = tournament('Hold', 'IN_PROGRESS', 1, 2, 1, '2026-03-01T10:00:00Z');
+    Object.assign(t.games[0], {
+      status: 'PAUSED',
+      statusDetail: 'Check provider activity',
+      totalCostUsd: 0.0002,
+    });
+    const root = (await renderList([t])).routeNativeElement!;
+    expect(root.textContent).toContain('Review game');
+    expect(root.textContent).not.toContain('Review spend');
+    expect(root.querySelector('.recorded')?.textContent).toContain('<$0.01');
+  });
+
+  it('finds participants and model IDs, sorts all recorded games, and separates live from paused', () => {
+    const list = new TournamentList({} as ApiService);
+    const date = '2026-03-01T10:00:00Z';
+    const a = tournament('A', 'IN_PROGRESS', 3, 2, 2, date);
+    const b = tournament('B', 'IN_PROGRESS', 1, 2, 1, date);
+    const c = tournament('C', 'CANCELLED', 3, 2, 1, date);
+    a.games[0].status = 'IN_PROGRESS';
+    a.participants[0].modelId = 'acme/rapid';
+    a.participants[0].playerName = 'Sprinter';
+    b.autoRunStatus = 'PAUSED';
+    c.games[0].totalCostUsd = 2.5;
+    list.tournaments.set([a, b, c]);
+    for (const term of ['ACME/rapid', 'sprint', 'live']) {
+      list.searchTerm.set(term);
+      expect(list.filteredTournaments()).toEqual([a]);
+    }
+    list.searchTerm.set('');
+    list.statusFilter.set('PAUSED');
+    expect(list.filteredTournaments()).toEqual([b]);
+    list.statusFilter.set('LIVE');
+    expect(list.filteredTournaments()).toEqual([a]);
+    list.resetFilters();
+    list.sortBy.set('spend');
+    expect(list.filteredTournaments()[0]).toBe(c);
+    expect(list.records()).toEqual([c]);
+  });
+
   it('filters tournaments by search, status, and best-of', () => {
     const component = new TournamentList({} as any);
     component.tournaments.set([

@@ -1430,8 +1430,59 @@ describe('TournamentSetup', () => {
     expect(component.readiness()).toMatchObject({ creating: true, canCreate: false });
   });
 
+  it('adds from the catalog twice, preserves edits across sections and blocks unsaved creation', async () => {
+    const fixture = await renderSetup(createStatusApi());
+    const setup = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    const click = async (selector: string) => {
+      root.querySelector<HTMLButtonElement>(selector)!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    setup.name = 'Variants';
+    expect(root.querySelector('.catalog')).not.toBeNull();
+    await click('.catalog td button');
+    expect(root.querySelector('.catalog td button')!.textContent).toContain('Add again');
+    await click('.catalog td button');
+    expect(setup.participants().map((p) => p.playerName)).toEqual([
+      'Fixture model',
+      'Fixture model 2',
+    ]);
+    expect(setup.readiness().canCreate).toBe(true);
+    await click('[aria-controls="rules-panel"]');
+    expect(root.querySelector<HTMLElement>('#models-panel')!.hidden).toBe(true);
+    await click('.edit-button');
+    expect(setup.section()).toBe('models');
+    expect(setup.readiness().canCreate).toBe(false);
+    const name = displayNameInput(root);
+    name.value = 'New name';
+    name.dispatchEvent(new Event('input'));
+    await click('[aria-controls="rules-panel"]');
+    await click('[aria-controls="models-panel"]');
+    expect(name.value).toBe('New name');
+    await click('.add-button');
+    expect(setup.participants().map((p) => p.playerName)).toEqual(['New name', 'Fixture model 2']);
+    expect(setup.readiness().canCreate).toBe(true);
+    expect(root.querySelector('.catalog')).not.toBeNull();
+  });
+
+  it('keeps hidden rule errors visible at launch and checks output-token bounds', async () => {
+    const fixture = await renderSetup(createStatusApi());
+    const setup = fixture.componentInstance;
+    setup.name = 'Limits';
+    setup.participants.set([pricedParticipant('A', 'a', 1, 1), pricedParticipant('B', 'b', 1, 1)]);
+    for (const invalid of [127, 128.5, 262145]) {
+      setup.maxOutputTokens = invalid;
+      expect(setup.readiness().canCreate).toBe(false);
+      expect(setup.nextLaunchInput()).toContain('Rules & limits');
+    }
+    setup.maxOutputTokens = 128;
+    expect(setup.readiness().canCreate).toBe(true);
+  });
+
   it('puts model search before participant fields and the add action after them', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const card = element.querySelector('.participants-card')!;
     const picker = card.querySelector('app-model-picker')!;
@@ -1480,6 +1531,7 @@ describe('TournamentSetup', () => {
       }),
     );
     const fixture = await renderSetup(api);
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const search = element.querySelector<HTMLInputElement>('app-model-picker input')!;
     search.click();
@@ -1516,6 +1568,7 @@ describe('TournamentSetup', () => {
     'moves focus after keyboard model choice (existing name: %s)',
     async (named) => {
       const fixture = await renderSetup(createStatusApi());
+      await openEditor(fixture);
       const element: HTMLElement = fixture.nativeElement;
       const name = element.querySelector<HTMLInputElement>(
         'input[placeholder="e.g. Claude Opus 4.6"]',
@@ -1543,6 +1596,7 @@ describe('TournamentSetup', () => {
 
   it('keeps focus on Display Name when the user moves there after model choice', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const name = displayNameInput(element);
     name.value = 'My Player';
@@ -1565,6 +1619,7 @@ describe('TournamentSetup', () => {
 
   it('returns focus to model search after adding a participant', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const search = element.querySelector<HTMLInputElement>('app-model-picker input')!;
     search.click();
@@ -1585,10 +1640,11 @@ describe('TournamentSetup', () => {
     expect(search.value).toBe('');
   });
 
-  it('keeps focus on Display Name when the user moves there after Add', async () => {
+  it('keeps focus on Tournament Name when the user moves there after Add', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
-    const name = displayNameInput(element);
+    const name = element.querySelector<HTMLInputElement>('.lineup-name input')!;
     fixture.componentInstance.onModelChanged('acme/model');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1602,6 +1658,53 @@ describe('TournamentSetup', () => {
 
     expect(fixture.componentInstance.participants()).toHaveLength(1);
     expect(document.activeElement).toBe(name);
+  });
+
+  it('saves an existing human under a new name but prevents adding a second human', async () => {
+    const fixture = await renderSetup(createStatusApi());
+    const element: HTMLElement = fixture.nativeElement;
+    const setup = fixture.componentInstance;
+    setup.participants.set([{ playerName: 'Human', controlType: 'HUMAN', seed: 0 }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const addHuman = () =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.section-bar button')).find((b) =>
+        b.textContent?.includes('Add human'),
+      )!;
+    expect(addHuman().disabled).toBe(true);
+    element.querySelector<HTMLButtonElement>('.edit-button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = displayNameInput(element);
+    input.value = 'Club guest';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const save = element.querySelector<HTMLButtonElement>('.add-button')!;
+    expect(save.disabled).toBe(false);
+    save.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(setup.participants()).toEqual([
+      expect.objectContaining({ playerName: 'Club guest', controlType: 'HUMAN', seed: 0 }),
+    ]);
+    expect(addHuman().disabled).toBe(true);
+  });
+
+  it('returns to the visible Models control after removing the last player from Rules', async () => {
+    const fixture = await renderSetup(createStatusApi());
+    const element: HTMLElement = fixture.nativeElement;
+    const setup = fixture.componentInstance;
+    setup.participants.set([pricedParticipant('Alpha', 'acme/model', 1, 2)]);
+    setup.section.set('rules');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const remove = element.querySelector<HTMLButtonElement>('.remove-button')!;
+    remove.focus();
+    remove.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(setup.section()).toBe('rules');
+    expect(document.activeElement).toBe(element.querySelector('[aria-controls="models-panel"]'));
   });
 
   it('focuses the next removal, previous removal, or model search after lineup removal', async () => {
@@ -1636,6 +1739,7 @@ describe('TournamentSetup', () => {
 
   it('keeps focus on Display Name when the user moves there after Remove', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     fixture.componentInstance.participants.set([pricedParticipant('Alpha', 'example/alpha', 1, 2)]);
     fixture.detectChanges();
@@ -1718,6 +1822,7 @@ describe('TournamentSetup', () => {
 
   it('fills an emptied display name and enables Add when reselecting the same model', async () => {
     const fixture = await renderSetup(createStatusApi());
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const search = element.querySelector<HTMLInputElement>('app-model-picker input')!;
     const name = element.querySelector<HTMLInputElement>(
@@ -1793,6 +1898,7 @@ describe('TournamentSetup', () => {
     async (label) => {
       const request = new Subject<OpenRouterModelsResponse>();
       const fixture = await renderCatalogRetry(label, request);
+      await openEditor(fixture);
       const element: HTMLElement = fixture.nativeElement;
       const retry = catalogAction(element, label);
       const name = displayNameInput(element);
@@ -1823,6 +1929,7 @@ describe('TournamentSetup', () => {
     async (label, result) => {
       const request = new Subject<OpenRouterModelsResponse>();
       const fixture = await renderCatalogRetry(label, request);
+      await openEditor(fixture);
       const element: HTMLElement = fixture.nativeElement;
       const retry = catalogAction(element, label);
       const name = displayNameInput(element);
@@ -1919,6 +2026,7 @@ describe('TournamentSetup', () => {
     const api = createRefreshApi(first);
     vi.mocked(api.getModels).mockReturnValueOnce(second);
     const fixture = await renderSetup(api, 'old');
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
     const name = displayNameInput(element);
     const startRefresh = () => {
@@ -1959,7 +2067,7 @@ describe('TournamentSetup', () => {
     const element: HTMLElement = fixture.nativeElement;
     const setup = fixture.componentInstance;
     const create = element.querySelector<HTMLButtonElement>('.create-button')!;
-    const name = element.querySelector<HTMLInputElement>('.lineup-card input')!;
+    const name = element.querySelector<HTMLInputElement>('.lineup-name input')!;
     const players = [
       pricedParticipant('Alpha', 'example/alpha', 1, 2),
       pricedParticipant('Beta', 'example/beta', 1, 2),
@@ -2035,6 +2143,7 @@ describe('TournamentSetup', () => {
 
   it('reveals and focuses instructions, submits a collapsed draft and resets after adding', async () => {
     const fixture = await renderSetup();
+    await openEditor(fixture);
     const component = fixture.componentInstance;
     const element: HTMLElement = fixture.nativeElement;
     const toggle = element.querySelector<HTMLButtonElement>('.instructions-toggle')!;
@@ -2043,7 +2152,9 @@ describe('TournamentSetup', () => {
       fixture.detectChanges();
       await fixture.whenStable();
     };
-    expect(element.querySelector('.participants-card h2')?.textContent).toBe('Add participant');
+    expect(element.querySelector('.participants-card h2')?.textContent?.trim()).toBe(
+      'Add participant',
+    );
     expect(toggle.textContent?.trim()).toBe('+ Custom instructions');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(element.querySelector('#participant-instructions')).toBeNull();
@@ -2081,9 +2192,12 @@ describe('TournamentSetup', () => {
     await refresh();
     expect(component.participants()[0].customInstructions).toBe('Play actively.');
     expect(component.newCustomInstructions).toBe('');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(component.editorOpen()).toBe(false);
+    await openEditor(fixture);
+    const secondToggle = element.querySelector<HTMLButtonElement>('.instructions-toggle')!;
+    expect(secondToggle.getAttribute('aria-expanded')).toBe('false');
     expect(element.querySelector('#participant-instructions')).toBeNull();
-    toggle.click();
+    secondToggle.click();
     await refresh();
     component.newPlayerName = 'Beta';
     component.newModelId = 'example/beta';
@@ -2091,7 +2205,7 @@ describe('TournamentSetup', () => {
     element.querySelector<HTMLButtonElement>('.add-button')!.click();
     await refresh();
     expect(component.participants()[1].customInstructions).toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(component.showParticipantInstructions).toBe(false);
     component.name = 'Instruction Arena';
     await refresh();
     element.querySelector<HTMLButtonElement>('.lineup-card .create-button')!.click();
@@ -2127,6 +2241,10 @@ describe('TournamentSetup', () => {
     expect(fullRules.open).toBe(false);
     fullRules.querySelector<HTMLElement>('summary')!.click();
     expect(fullRules.open).toBe(true);
+    expect(fullRules.querySelector('pre.rules-full')?.textContent).toBe(
+      component.systemRulesTemplate,
+    );
+    expect(fullRules.querySelector('textarea')).toBeNull();
     const shared = details.querySelector<HTMLTextAreaElement>('textarea:not([readonly])')!;
     expect(shared.rows).toBe(3);
     shared.value = 'Prefer active play.';
@@ -2161,17 +2279,15 @@ describe('TournamentSetup', () => {
     expect(aside.querySelector('.participant-empty')?.textContent).toContain('No participants');
     expect(aside.getAttribute('aria-label')).toBe('Tournament preview and launch');
     expect(aside.getAttribute('tabindex')).toBe('0');
-    expect(Array.from(aside.children).map((card) => card.querySelector('h2')?.textContent)).toEqual(
-      ['Tournament lineup', 'Tournament Estimate'],
-    );
+    expect(Array.from(aside.querySelectorAll('h2')).map((h) => h.textContent)).toEqual([
+      'Tournament lineup',
+      'Tournament Estimate',
+    ]);
     expect(aside.querySelector('mat-card-content[tabindex]')).toBeNull();
-    const nameInput = aside.querySelector<HTMLInputElement>('.lineup-card input')!;
+    const nameInput = element.querySelector<HTMLInputElement>('.setup-hero .lineup-name input')!;
     expect(nameInput.placeholder).toBe('e.g. AI Chess Championship 2026');
     expect(nameInput.closest('mat-form-field')?.querySelector('mat-label')?.textContent).toBe(
       'Tournament Name',
-    );
-    expect(nameInput.closest('mat-card-content')?.firstElementChild).toBe(
-      nameInput.closest('mat-form-field'),
     );
     expect(
       element.querySelectorAll('input[placeholder="e.g. AI Chess Championship 2026"]'),
@@ -2295,8 +2411,8 @@ describe('TournamentSetup', () => {
       )!;
     await refresh();
     expect(element.querySelector('.confidence-panel h2')?.textContent).toBe('Tournament Estimate');
-    expect(element.querySelector('.confidence-panel mat-card-subtitle')?.textContent).toBe(
-      'Rough heuristic, not a quote.',
+    expect(element.querySelector('.confidence-assumptions')?.textContent).toContain(
+      'Rough estimates',
     );
     expect(element.querySelector('.confidence-band')?.textContent?.trim()).toBe('Low risk');
     expect(element.querySelector('.confidence-band')?.classList).toContain('low-risk');
@@ -2307,7 +2423,7 @@ describe('TournamentSetup', () => {
       Array.from(element.querySelectorAll('.confidence-primary .metric-label')).map(
         (label) => label.textContent,
       ),
-    ).toEqual(['Estimated Spend', 'Estimated Runtime', 'Projected Games']);
+    ).toEqual(['Spend', 'Runtime', 'Games']);
     expect(
       Array.from(element.querySelectorAll('.confidence-secondary .metric-label')).map(
         (label) => label.textContent,
@@ -2319,29 +2435,29 @@ describe('TournamentSetup', () => {
     expect(metric('Pricing Coverage').querySelector('strong')?.textContent).toContain(
       'models priced',
     );
-    expect(metric('Estimated Spend').querySelector('.num')?.textContent).toMatch(/^\$/);
-    expect(metric('Estimated Runtime').querySelector('.num')?.textContent).not.toContain('about');
-    expect(metric('Estimated Spend').querySelector('strong')?.textContent).toContain('about $');
-    expect(metric('Estimated Spend').textContent).toContain('can be higher with reasoning models');
-    expect(metric('Estimated Runtime').querySelector('strong')?.textContent).toContain('about ');
-    expect(metric('Estimated Runtime').textContent).toContain('open-ended');
+    expect(metric('Spend').querySelector('.num')?.textContent).toMatch(/^\$/);
+    expect(metric('Runtime').querySelector('.num')?.textContent).not.toContain('about');
+    expect(metric('Spend').querySelector('strong')?.textContent).toContain('about $');
+    expect(metric('Spend').textContent).toContain('can be higher with reasoning models');
+    expect(metric('Runtime').querySelector('strong')?.textContent).toContain('about ');
+    expect(metric('Runtime').textContent).toContain('open-ended');
     component.limitMoveTime = true;
     component.moveTimeout = 120;
     component.matchupBestOf = 3;
     await refresh();
-    expect(metric('Estimated Spend').textContent).toContain('up to about $');
-    expect(metric('Estimated Runtime').textContent).toContain('up to about ');
+    expect(metric('Spend').textContent).toContain('up to about $');
+    expect(metric('Runtime').textContent).toContain('up to about ');
     component.drawPolicy = 'REPLAY_GAME';
     await refresh();
-    expect(metric('Estimated Spend').textContent).toContain('at least about $');
-    expect(metric('Estimated Runtime').textContent).toContain('at least about ');
+    expect(metric('Spend').textContent).toContain('at least about $');
+    expect(metric('Runtime').textContent).toContain('at least about ');
     component.participants.set([
       pricedParticipant('Alpha', 'example/alpha', 0, 0),
       pricedParticipant('Beta', 'example/beta', 0, 0),
     ]);
     component.matchupBestOf = 1;
     await refresh();
-    expect(metric('Estimated Spend').textContent).toContain('at least about $0.00');
+    expect(metric('Spend').textContent).toContain('at least about $0.00');
     for (const [riskBand, label, className] of [
       ['Moderate', 'Moderate risk', 'moderate-risk'],
       ['Expensive', 'High cost', 'high-cost'],
@@ -3132,6 +3248,7 @@ describe('TournamentSetup', () => {
       fixture.detectChanges();
     };
     await settle();
+    await openEditor(fixture);
     const element: HTMLElement = fixture.nativeElement;
 
     expect(element.querySelector('.reasoning-effort-field mat-label')?.textContent?.trim()).toBe(
@@ -3365,6 +3482,12 @@ function pricedParticipant(
     promptPricePerMillion,
     completionPricePerMillion,
   };
+}
+
+async function openEditor(fixture: Awaited<ReturnType<typeof renderSetup>>) {
+  fixture.nativeElement.querySelector('.customize').click();
+  fixture.detectChanges();
+  await fixture.whenStable();
 }
 
 async function renderSetup(

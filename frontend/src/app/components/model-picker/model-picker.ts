@@ -8,6 +8,10 @@ import {
   output,
   signal,
   viewChild,
+  viewChildren,
+  afterNextRender,
+  inject,
+  Injector,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -62,6 +66,15 @@ export class ModelPicker {
   /** Configured featured providers in their order; listed first. */
   readonly featuredProviders = input<string[]>([]);
   readonly disabled = input(false);
+  /** Tournament setup can show a browsable catalog instead of the autocomplete. */
+  readonly catalog = input(false);
+  readonly addedIds = input<ReadonlySet<string>>(new Set());
+  readonly addDisabled = input(false);
+  readonly quickAdd = output<OpenRouterModelOption>();
+  readonly configure = output<OpenRouterModelOption>();
+  private readonly injector = inject(Injector);
+  private readonly catalogButtons = viewChildren<ElementRef<HTMLButtonElement>>('catalogButton');
+  readonly pageSize = 40;
   /** Id of the selected model, '' when none. */
   readonly selectedId = model('');
   readonly optionChosen = output<string>();
@@ -113,6 +126,9 @@ export class ModelPicker {
   );
 
   readonly groups = computed(() => groupByProvider(this.matches(), this.featuredProviders()));
+  readonly visibleCount = linkedSignal({ source: this.matches, computation: () => this.pageSize });
+  // The flat table ranks all matches together. Only the autocomplete has provider sections.
+  readonly visibleModels = computed(() => this.matches().slice(0, this.visibleCount()));
   readonly providers = computed(() => providerOptions(this.models(), this.featuredProviders()));
 
   readonly displayModel = (value: OpenRouterModelOption | string | null): string =>
@@ -134,6 +150,19 @@ export class ModelPicker {
     ]
       .filter(Boolean)
       .join(' · ');
+  }
+
+  focusModel(index: number, event?: Event): void {
+    const button = this.catalogButtons()[index]?.nativeElement;
+    if (!button) return;
+    event?.preventDefault();
+    button.focus();
+  }
+
+  showMore(): void {
+    const next = this.visibleCount();
+    this.visibleCount.set(next + this.pageSize);
+    afterNextRender(() => this.focusModel(next), { injector: this.injector });
   }
 
   get searchInput(): HTMLInputElement {

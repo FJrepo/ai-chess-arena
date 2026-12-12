@@ -76,7 +76,7 @@ As a side note, it is a **benchmaxxing smell test**: legality checks, retries an
 
 ## Screenshots
 
-<img src="docs/screenshots/tournament-setup-light.png" alt="Tournament setup with the model picker open: prices, context, reasoning effort and a cost estimate">
+<img src="docs/screenshots/tournament-setup-light.png" alt="Model catalog with prices and context beside the tournament lineup and cost estimate">
 
 <sub><b>Set up a tournament.</b> Compare prices, choose reasoning effort and preview spending.</sub>
 

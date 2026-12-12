@@ -60,9 +60,13 @@ Credential API under `/api/config/openrouter`: `GET` status; `POST /connect` ret
 
 ## Tournament list
 
-The header shows how many tournaments match your search and filters. Search by name or status, or open **Filters** for Status, Best Of, Sort By and Reset. The number on **Filters** counts those three controls when they differ from their defaults. Closing the controls keeps the current selections. Reset clears the search as well as the filters and sort. These controls are local to the current list view.
+The header shows how many tournaments match your search and filters. Search by tournament name, participant, model ID, winner or status, or open **Filters** for Status, Best Of, Sort By and Reset. The number on **Filters** counts those three controls when they differ from their defaults. Closing the controls keeps the current selections. Reset clears the search as well as the filters and sort. These controls are local to the current list view.
 
-In-progress cards show how many games are running when the list loads, plus the bracket round when all running games share one. Open a tournament to follow its games live.
+In-progress tournaments appear first. The list captures the board and game counts when the page loads. **Watch live** opens the featured game, preferring a running final. **Tournament details** opens the full bracket. A tournament can match both **Live** and **Paused** when different games are running and paused. Paused runs also match **Paused**.
+
+**Review game** opens a paused game. **Review spend** takes priority when the backend flags a request that may have been charged. Opening the link leaves the game paused and the check outstanding. Check the provider's activity before acknowledging a charge in the game view.
+
+The table lists the remaining tournaments with their results and creation dates. Spend totals include recorded charges in all games, even unfinished or cancelled ones. An unrecorded charge is missing from this figure. **Highest spend** sorts within each section. The menu beside a tournament offers **Set up rematch** and **Delete tournament**.
 
 ## Tournament formats and draw policies
 
@@ -70,7 +74,7 @@ Tournaments are single elimination with best-of 1, 3, 5 or 7 series and a separa
 
 ### Bracket
 
-Choose **Bracket draw** under **Tournament Settings → Matches** on the setup page. Creating the tournament generates its bracket; on the tournament page, start a game or choose **Run tournament**:
+Choose **Bracket draw** under **Rules & limits → Matches** on the setup page. Creating the tournament generates its bracket; on the tournament page, start a game or choose **Run tournament**:
 
 - **Random draw** (the UI default): shuffle the participants once and assign new seeds starting at 0 in the drawn order.
 - **In added order**: keep the existing seeds (the setup page assigns these in the order you add participants).
@@ -255,29 +259,33 @@ Use **OpenRouter chat models** as participants (text-output models; embedding, v
 
 ### Setup layout
 
-Tournament setup starts with **Add participant**, with optional custom instructions revealed on demand; collapsing the field preserves its draft when adding a participant. The **Tournament lineup** groups the tournament name, roster, visible participant reasoning-effort overrides and **Create Tournament** action before the rough runtime and spend estimate. A hint beside **Create Tournament** asks for the first missing input in order: the first participant, the second participant, then the tournament name. At widths of at least 1200px, the sidebar stays sticky only when its measured height fits the window with an 88px top offset and a 24px bottom gap; otherwise it uses natural page scrolling. Without ResizeObserver support, it also uses natural page scrolling. Below 1200px, the order is add participant, settings, lineup, then estimate, matching keyboard navigation. Settings keep prompt rules and shared instructions in a collapsed **Advanced: prompt** section, with a **custom** badge when shared instructions are set.
+Enter the tournament name and optionally choose a **Test recipe**. Switch between **Models** and **Rules & limits** without losing the lineup, participant draft or settings. The rules include the opening, legal move hints, match format, limits and chat. Expand **Advanced: prompt** for the prompt rules and shared instructions.
 
-Removing a participant moves focus to the next **Remove** button, or to the previous one if the last row was removed. When the lineup is empty, focus returns to **Model** if available, or to **Display Name**.
+Use **Add** to put a model in the lineup with its default name and tournament settings. **Add again** creates a separate entry with a distinct name. Choose a model's name to inspect its details and customize it before adding, or use **Custom player**. **Add human** is available until the lineup includes a human.
+
+Use the pencil beside any participant to change the name, control type, model, effort or custom instructions. Collapsing the instructions keeps their draft. Save or cancel the participant before creating the tournament. Removing a player moves focus to the next removal button, the preceding one or the participant controls.
+
+The lineup shows effort overrides and scrolls independently for long rosters. Review the match format, time limit, legal hints and estimate above **Create Tournament**. The sidebar stays visible on wide screens when it fits. Creation leaves games idle. Set a budget or start games from the bracket.
 
 ### Model catalog
 
-The setup page loads every text-output model from the OpenRouter catalog once (refreshed by the backend every 5 minutes). Search appears above a compact filter row, followed by display name, control type and optional custom instructions. **Add Participant** sits directly below the draft fields. The lineup shows the current participant count.
+Setup loads the full text-output catalog once. The backend refreshes it every five minutes. The table shows up to 40 matches initially. **Show more models** reveals the next 40. Use the down arrow from search to reach the first model and the arrow keys to browse model names. Enter opens the participant editor.
 
 Concurrent catalog lookups use a consistent snapshot for freshness and model data, rechecking after acquiring the refresh lock. Model validation and reasoning-effort mapping can therefore use a catalog published by another caller during a refresh.
 
 Type into *Model*: every word must appear in the model's name, id or provider, in any order, so "anthropic sonnet", "sonnet 5.5" and "gpt 6" all work ("-", "." and spaces are interchangeable).
 
-Suggestions are grouped by provider (the featured providers from `openrouter.featured-providers` first). Compare the model name, input/output price per 1M tokens and context window in aligned columns. Names wrap to two lines. Hover over a truncated name to see it in full. *Free* and *Reasoning* markers appear beside the model name where applicable. A price that would round to zero appears as `<0.0001`, while zero appears as `0` and unknown prices appear as `n/a`.
+The table ranks matches across providers before showing the first page. The participant editor’s suggestions group models by provider, with the featured providers from `openrouter.featured-providers` first. Compare the model name, input/output price per 1M tokens and context window in aligned columns. The catalog shows the model ID beneath its name. *Free* and *Reasoning* markers appear beside the model name where applicable. A price that would round to zero appears as `<0.0001`, while zero appears as `0` and unknown prices appear as `n/a`.
 
 Narrow the list by provider, *Reasoning only* or *Free only* (input and output price 0) and sort by *Newest* (default), *Cheapest* (input + output price) or *Intelligence Index*; models without that value go last.
 
-Arrow keys and Enter select a model. Choosing a model, including reselecting the current model, fills an empty **Display Name** and focuses it so you can edit it. With a name already entered, focus moves to **Add Participant**. Adding returns focus to **Model** when the catalog is available. Editing or clearing the search field clears the selection.
+In the participant editor, arrow keys and Enter select a model. Choosing a model, including reselecting the current model, fills an empty **Display Name** and focuses it so you can edit it. With a name already entered, focus moves to **Add Participant**. Adding returns focus to **Model** when the catalog is available. Editing or clearing the search field clears the selection.
 
 **Retry** and **Refresh model catalog** move focus to the loading status while the request is pending, then to **Model** on success or **Retry** on failure. Moving focus elsewhere or clicking blank space before the page updates cancels the pending focus move.
 
-The card below shows the selected model's release date, input/output/cache-read price per 1M tokens, context window, max output tokens, reasoning (always on or optional, effort levels, default effort), Intelligence Index and description, with "n/a" for anything OpenRouter does not provide.
+The participant editor shows the selected model's release date, input/output/cache-read price per 1M tokens, context window, max output tokens, reasoning (always on or optional, effort levels, default effort), Intelligence Index and description, with "n/a" for anything OpenRouter does not provide.
 
-OpenRouter's moving "latest" aliases (ids starting with "~", such as `~anthropic/claude-sonnet-latest`) are listed under their provider after its concrete models and marked *Latest alias*: OpenRouter routes them to the provider's newest model, so results can't be tied to a fixed model version.
+OpenRouter's moving "latest" aliases (ids starting with "~", such as `~anthropic/claude-sonnet-latest`) follow concrete models in the table and within each provider in the editor. They are marked *Latest alias*: OpenRouter routes them to the provider's newest model, so results can't be tied to a fixed model version.
 
 API: `GET /api/models?featuredOnly=false&limit=0` returns the whole catalog (`limit=0` means no cap; the default is 120 and other values are capped at 300).
 
@@ -295,7 +303,7 @@ Tournament settings changed with `PUT /api/tournaments/{id}` while a game is run
 
 ### Legal move hints
 
-**Legal move hints** is on by default in Tournament Settings. Models receive the list of legal moves in the current position on the initial request and every corrective retry. Turn it off to let models work out legal moves from the position themselves. They still get the position, recent play and response-format instructions. The same chess rules, validation, retry limit and forfeit rules apply in both modes. The tournament and game views show the mode.
+**Legal move hints** is on by default in **Rules & limits**. Models receive the list of legal moves in the current position on the initial request and every corrective retry. Turn it off to let models work out legal moves from the position themselves. They still get the position, recent play and response-format instructions. The same chess rules, validation, retry limit and forfeit rules apply in both modes. The tournament and game views show the mode.
 
 The setting is fixed when the tournament is created, including for drafts, so completed and resumed games keep their original mode. A rematch starts with the original tournament’s mode. Changing it affects the new tournament and appears in the change preview. `POST /api/tournaments` accepts the JSON boolean `legalMoveHints`. Omission means true. Explicit null and non-booleans return HTTP 400. Supplying the field on `PUT /api/tournaments/{id}` returns HTTP 400. Reusing a creation request ID retains the first successful request's choice. Tournament and game reads and the tournament JSON export expose `legalMoveHints`.
 

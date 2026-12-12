@@ -15,8 +15,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Tournaments puts live games and paused spend checks above a searchable table of results and recorded costs. Open a game, bracket or rematch from the list.
+- Tournament setup keeps the lineup and rough estimate beside model selection and rules. Add the same model again to compare settings and edit individual players before creating the bracket.
 - Player names, captures and clocks follow the board orientation. Game details hold model information while recovery actions remain visible.
 - Tournament brackets use compact scores for decided single games. Settings groups run limits, rematches and cancellation. Unsaved limits are shown for review before starting or resuming from another view.
+
+### Fixed
+
+- Tournament history no longer shows a vertical scrollbar for the last row’s menu. Expanded system rules now fit their content and scroll with the page.
 
 ## [2.1.0] - 2026-11-23
 

@@ -14,6 +14,8 @@
         [ngModel]="inputValue()"
         (ngModelChange)="onInput($event)"
         [matAutocomplete]="auto"
+        [matAutocompleteDisabled]="catalog()"
+        (keydown.arrowdown)="catalog() ? focusModel(0, $event) : null"
         [disabled]="disabled()"
         placeholder="Type to search, e.g. anthropic sonnet"
         autocomplete="off"
@@ -32,48 +34,50 @@
         [hideSingleSelectionIndicator]="true"
         (optionSelected)="onSelected($event.option.value)"
       >
-        <div class="option-grid option-headings" aria-hidden="true">
-          <span class="option-title">Model</span>
-          <span class="option-input-price">$/M in</span>
-          <span class="option-output-price">$/M out</span>
-          <span class="option-context">Context</span>
-        </div>
-        @for (group of groups(); track group.provider) {
-          <mat-optgroup>
-            <span class="group-label">
-              <app-provider-logo [provider]="group.provider" [size]="16" />
-              <span>{{ group.label }}</span>
-              <span class="group-count">{{ group.models.length }}</span>
-            </span>
-            @for (option of group.models; track option.id) {
-              <mat-option
-                [value]="option"
-                [attr.aria-label]="option.name + ' · ' + metaLine(option)"
-                [attr.title]="aliasNote(option) ?? metaLine(option)"
-              >
-                @let inputPrice = priceCell(option.promptPricePerMillion);
-                @let outputPrice = priceCell(option.completionPricePerMillion);
-                @let context = formatTokenCount(option.contextLength);
-                <span class="option-grid">
-                  <span class="option-identity">
-                    <span class="option-title" [title]="option.name">{{ option.name }}</span>
-                    @if (markers(option); as labels) {
-                      <span class="option-markers">{{ labels }}</span>
-                    }
+        @if (!catalog()) {
+          <div class="option-grid option-headings" aria-hidden="true">
+            <span class="option-title">Model</span>
+            <span class="option-input-price">$/M in</span>
+            <span class="option-output-price">$/M out</span>
+            <span class="option-context">Context</span>
+          </div>
+          @for (group of groups(); track group.provider) {
+            <mat-optgroup>
+              <span class="group-label">
+                <app-provider-logo [provider]="group.provider" [size]="16" />
+                <span>{{ group.label }}</span>
+                <span class="group-count">{{ group.models.length }}</span>
+              </span>
+              @for (option of group.models; track option.id) {
+                <mat-option
+                  [value]="option"
+                  [attr.aria-label]="option.name + ' · ' + metaLine(option)"
+                  [attr.title]="aliasNote(option) ?? metaLine(option)"
+                >
+                  @let inputPrice = priceCell(option.promptPricePerMillion);
+                  @let outputPrice = priceCell(option.completionPricePerMillion);
+                  @let context = formatTokenCount(option.contextLength);
+                  <span class="option-grid">
+                    <span class="option-identity">
+                      <span class="option-title" [title]="option.name">{{ option.name }}</span>
+                      @if (markers(option); as labels) {
+                        <span class="option-markers">{{ labels }}</span>
+                      }
+                    </span>
+                    <span class="option-input-price" [class.num]="inputPrice !== unavailable">{{
+                      inputPrice
+                    }}</span>
+                    <span class="option-output-price" [class.num]="outputPrice !== unavailable">{{
+                      outputPrice
+                    }}</span>
+                    <span class="option-context" [class.num]="context !== unavailable">{{
+                      context
+                    }}</span>
                   </span>
-                  <span class="option-input-price" [class.num]="inputPrice !== unavailable">{{
-                    inputPrice
-                  }}</span>
-                  <span class="option-output-price" [class.num]="outputPrice !== unavailable">{{
-                    outputPrice
-                  }}</span>
-                  <span class="option-context" [class.num]="context !== unavailable">{{
-                    context
-                  }}</span>
-                </span>
-              </mat-option>
-            }
-          </mat-optgroup>
+                </mat-option>
+              }
+            </mat-optgroup>
+          }
         }
       </mat-autocomplete>
     </mat-form-field>
@@ -132,3 +136,73 @@
     </span>
   </div>
 </div>
+
+@if (catalog() && !disabled()) {
+  <div class="catalog" role="region" aria-label="Available models" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th class="num">$/M in</th>
+          <th class="num">$/M out</th>
+          <th class="num">Context</th>
+          <th aria-label="Add to lineup"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (option of visibleModels(); track option.id) {
+          @let again = addedIds().has(option.id);
+          <tr>
+            <th scope="row">
+              <button
+                type="button"
+                #catalogButton
+                (keydown.arrowdown)="focusModel($index + 1, $event)"
+                (keydown.arrowup)="focusModel($index - 1, $event)"
+                class="configure"
+                [attr.aria-label]="'Configure ' + option.name"
+                [title]="aliasNote(option) ?? 'View model and customize participant'"
+                (click)="configure.emit(option)"
+              >
+                <app-provider-logo [provider]="option.provider" [size]="22" />
+                <span class="identity"
+                  ><strong>{{ option.name }}</strong>
+                  <span class="meta"
+                    >{{ option.id }}
+                    @if (markers(option); as labels) {
+                      · {{ labels }}
+                    }
+                  </span></span
+                >
+              </button>
+            </th>
+            <td class="num">{{ priceCell(option.promptPricePerMillion) }}</td>
+            <td class="num">{{ priceCell(option.completionPricePerMillion) }}</td>
+            <td class="num">{{ formatTokenCount(option.contextLength) }}</td>
+            <td>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="addDisabled()"
+                [attr.aria-label]="'Add ' + option.name + (again ? ' again' : '')"
+                (click)="quickAdd.emit(option)"
+              >
+                @if (!again) {
+                  <mat-icon>add</mat-icon>
+                }
+                {{ again ? 'Add again' : 'Add' }}
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5">No models match these filters.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (visibleCount() < matches().length) {
+      <button mat-button type="button" (click)="showMore()">Show more models</button>
+    }
+  </div>
+}
