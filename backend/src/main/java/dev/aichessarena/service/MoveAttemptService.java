@@ -1,22 +1,22 @@
 package dev.aichessarena.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.aichessarena.dto.DtoMapper;
 import dev.aichessarena.entity.Game;
-import dev.aichessarena.entity.MoveAttempt;
 import dev.aichessarena.entity.MoveAttempt.Outcome;
+import dev.aichessarena.entity.MoveAttempt;
 import dev.aichessarena.entity.ReasoningEffort;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.MoveAttemptRepository;
 import dev.aichessarena.websocket.GameWebSocket;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import jakarta.transaction.TransactionSynchronizationRegistry;
-import java.io.IOException;
+import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Persists every model attempt. Failed attempts also add their cost to the game total (accepted moves are
@@ -155,10 +155,10 @@ public class MoveAttemptService {
         if (rawResponse == null) return null;
         try {
             JsonNode response = json.readTree(rawResponse);
-            String model = response == null ? null : response.path("model").textValue();
+            String model = response == null ? null : response.path("model").stringValue(null);
             return model != null && model.length() <= 255 && model.matches("[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+")
                     ? model : null;
-        } catch (IOException ignored) {
+        } catch (JacksonException ignored) {
             return null;
         }
     }

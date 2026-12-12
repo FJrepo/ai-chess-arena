@@ -101,7 +101,7 @@ See [How AI Chess Arena works](docs/how-it-works.md) for rules, defaults, limits
 
 ## Stack
 
-- **Backend:** Quarkus 3.40 LTS on Java 25 (REST, WebSockets Next, Hibernate ORM Panache, Flyway, virtual threads)
+- **Backend:** Quarkus 4.0.2 on Java 25 (REST, WebSockets Next, Hibernate ORM Panache, Flyway, virtual threads)
 - **Frontend:** Angular 21.2 with Angular Material
 - **Database:** PostgreSQL 17
 - **Engine:** Stockfish 19, bundled for `amd64` and `arm64` (optional)

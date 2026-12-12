@@ -23,6 +23,10 @@ Make is optional and used only by source-checkout helpers such as `make setup` a
 
 Docker Engine releases older than 28.0.0 can allow hosts on the same layer-2 network to reach ports published to `127.0.0.1`. Upgrade the engine before relying on this project's localhost-only boundary; otherwise, enforce equivalent host-firewall isolation before starting the stack.
 
+## Quarkus 4 upgrade
+
+The backend uses Quarkus 4.0.2 with Java 25 and PostgreSQL 17. This runtime upgrade needs no database migration or backfill. Rebuild the backend for source deployments. For image deployments, use the matching release images. The server continues to accept both ampersands and semicolons between query parameters, including on game start and resume requests.
+
 ## Bundled Engine Note
 - The released backend image bundles Stockfish 19 for move evaluation.
 - The backend Dockerfile selects the official universal x86-64 or ARM64 asset using `TARGETARCH`. The release gate checks Stockfish license files and labels on both platforms and runs the ARM64 binary's UCI handshake under emulation; the full stack smoke test runs on amd64.

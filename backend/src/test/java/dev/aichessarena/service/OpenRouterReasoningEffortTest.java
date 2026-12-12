@@ -13,8 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
 import dev.aichessarena.entity.ReasoningEffort;
@@ -29,6 +27,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reasoning effort: which level is sent for a requested one (from the model catalog) and how it is sent.
@@ -145,7 +145,7 @@ class OpenRouterReasoningEffortTest {
         service.chat("model-a", List.of(new OpenRouterService.ChatMsg("user", "move")),
                 OpenRouterService.AnswerDeadline.after(Duration.ofSeconds(5), System.nanoTime()), 4096, LOW);
         JsonNode withEffort = JSON.readTree(lastChatBody);
-        assertEquals("low", withEffort.at("/reasoning/effort").asText());
+        assertEquals("low", withEffort.at("/reasoning/effort").asString());
         assertEquals(1, withEffort.path("reasoning").size(), "only the effort, never also a token budget");
         assertEquals(4096, withEffort.path("max_tokens").asInt());
 
@@ -159,7 +159,7 @@ class OpenRouterReasoningEffortTest {
 
         service.chat("model-a", List.of(new OpenRouterService.ChatMsg("user", "move")),
                 OpenRouterService.AnswerDeadline.after(Duration.ofSeconds(5), System.nanoTime()), 4096, XHIGH);
-        assertEquals("xhigh", JSON.readTree(lastChatBody).at("/reasoning/effort").asText());
+        assertEquals("xhigh", JSON.readTree(lastChatBody).at("/reasoning/effort").asString());
     }
 
     @Test

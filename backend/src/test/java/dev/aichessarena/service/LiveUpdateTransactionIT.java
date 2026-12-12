@@ -5,27 +5,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.aichessarena.dto.GameDto;
 import dev.aichessarena.entity.BanterLevel;
 import dev.aichessarena.entity.ChatMode;
+import dev.aichessarena.entity.Game.GameStatus;
+import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.MoveAttempt.Outcome;
+import dev.aichessarena.entity.MoveAttempt;
 import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.TournamentParticipant;
-import dev.aichessarena.entity.Game;
-import dev.aichessarena.entity.Game.GameStatus;
-import dev.aichessarena.entity.MoveAttempt;
 import dev.aichessarena.repository.ChatMessageRepository;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.MoveAttemptRepository;
 import dev.aichessarena.repository.MoveRepository;
-import dev.aichessarena.service.OpenRouterService.LlmResponse;
 import dev.aichessarena.resource.GameResource;
+import dev.aichessarena.service.OpenRouterService.LlmResponse;
 import dev.aichessarena.websocket.GameWebSocket;
 import io.quarkus.narayana.jta.QuarkusTransaction;
-import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusMock;
+import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.websockets.next.WebSocketConnection;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
@@ -54,6 +52,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Live updates are sent without blocking: the send finishes later on another thread (the Vert.x event loop in
@@ -183,17 +183,17 @@ class LiveUpdateTransactionIT {
             assertTrue(moveAndChat.isEmpty(), "the outer transaction is still open");
         });
         assertEquals(source == MoveSource.OVERRIDE ? List.of("move") : List.of("chat", "move"),
-                moveAndChat.stream().map(event -> event.path("type").asText()).toList());
+                moveAndChat.stream().map(event -> event.path("type").asString()).toList());
         if (source != MoveSource.OVERRIDE) {
             var chat = moveAndChat.getFirst();
             UUID storedId = QuarkusTransaction.requiringNew().call(() -> chatRepository.findByGameId(id).getFirst().id);
-            assertEquals("Hello", chat.path("message").asText());
-            assertEquals(storedId.toString(), chat.path("id").asText());
+            assertEquals("Hello", chat.path("message").asString());
+            assertEquals(storedId.toString(), chat.path("id").asString());
         }
         var move = moveAndChat.getLast();
-        assertEquals("1. e4", move.path("pgn").asText());
+        assertEquals("1. e4", move.path("pgn").asString());
         assertEquals(1, move.path("moveNumber").asInt());
-        assertEquals("WHITE", move.path("color").asText());
+        assertEquals("WHITE", move.path("color").asString());
         assertEquals(7, move.path("statusRevision").asLong(-1));
         assertEquals(1L, QuarkusTransaction.requiringNew().call(() -> moveRepository.count("game.id", id)));
         assertEquals(source == MoveSource.OVERRIDE ? 0L : 1L,
@@ -209,7 +209,7 @@ class LiveUpdateTransactionIT {
         UUID id = game(GameStatus.IN_PROGRESS);
         gameWebSocket.onMessage(viewer,
                 "{\"type\":\"subscribe\",\"gameId\":\"%s\",\"protocol\":2}".formatted(id));
-        assertEquals(List.of("subscribed"), revisionEvents.stream().map(e -> e.path("type").asText()).toList());
+        assertEquals(List.of("subscribed"), revisionEvents.stream().map(e -> e.path("type").asString()).toList());
 
         Runnable playAndPause = () -> {
             gameMoveService.recordModelMove(id, 1, "WHITE", "e4", AFTER_E4, "test/white", "White", "Hello",
@@ -238,9 +238,9 @@ class LiveUpdateTransactionIT {
         JsonNode update = revisionEvents.getLast();
         assertEquals(1, update.path("revision").asLong());
         assertEquals(List.of("committedMove", "committedChat", "gameStatus", "gameState"),
-                java.util.stream.StreamSupport.stream(update.path("changes").spliterator(), false).map(e -> e.path("type").asText()).toList());
+                java.util.stream.StreamSupport.stream(update.path("changes").spliterator(), false).map(e -> e.path("type").asString()).toList());
         assertEquals(committed.chatMessages().getFirst().id().toString(),
-                update.path("changes").get(1).path("chat").path("id").asText());
+                update.path("changes").get(1).path("chat").path("id").asString());
 
         attempts.record(new MoveAttemptService.AttemptRecord(id, 1, "BLACK", 1, "test/black",
                 Outcome.DISCARDED, "e5", "Position changed",
@@ -256,7 +256,7 @@ class LiveUpdateTransactionIT {
         assertEquals(2, revisionEvents.getLast().path("revision").asLong());
 
         gameWebSocket.onMessage(viewer, "{\"type\":\"heartbeat\",\"gameId\":\"%s\"}".formatted(id));
-        assertEquals("heartbeat", revisionEvents.getLast().path("type").asText());
+        assertEquals("heartbeat", revisionEvents.getLast().path("type").asString());
         assertEquals(2, revisionEvents.getLast().path("revision").asLong());
     }
 
@@ -317,8 +317,8 @@ class LiveUpdateTransactionIT {
         assertEquals("OPTIONAL", timed.turnChatMode());
         assertEquals(expectedTone, timed.turnBanterLevel());
         JsonNode turnState = revisionEvents.getLast().path("changes").get(0);
-        assertEquals("OPTIONAL", turnState.path("turnChatMode").asText());
-        assertEquals(expectedTone, turnState.path("turnBanterLevel").asText(null));
+        assertEquals("OPTIONAL", turnState.path("turnChatMode").asString());
+        assertEquals(expectedTone, turnState.path("turnBanterLevel").asString(null));
         assertEquals(Duration.ofSeconds(30), Duration.between(timed.turnStartedAt(), timed.turnDeadlineAt()));
 
         lifecycle.markGamePaused(id);
@@ -340,7 +340,7 @@ class LiveUpdateTransactionIT {
         GameDto evaluated = gameSnapshot(id);
         assertEquals(5, evaluated.liveRevision());
         assertEquals(30, evaluated.moves().getFirst().evaluationCp());
-        assertEquals(moveId.toString(), revisionEvents.getLast().path("changes").get(0).path("moveId").asText());
+        assertEquals(moveId.toString(), revisionEvents.getLast().path("changes").get(0).path("moveId").asString());
     }
 
     @Test
@@ -387,7 +387,7 @@ class LiveUpdateTransactionIT {
         assertEquals(1, waiting.liveRevision());
         assertEquals(2, revisionEvents.size());
         assertEquals("gameDetailsChanged",
-                revisionEvents.getLast().path("changes").get(0).path("type").asText());
+                revisionEvents.getLast().path("changes").get(0).path("type").asString());
     }
 
     private GameDto gameSnapshot(UUID id) {
@@ -411,7 +411,7 @@ class LiveUpdateTransactionIT {
                     case "isOpen" -> true;
                     case "sendText" -> {
                         var message = json.readTree(args[0].toString());
-                        switch (message.path("type").asText()) {
+                        switch (message.path("type").asString()) {
                             case "chat", "move" -> moveAndChat.add(message);
                             case "subscribed", "heartbeat", "gameRevision" -> revisionEvents.add(message);
                         }

@@ -10,17 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.bhlangonijr.chesslib.Board;
 import dev.aichessarena.entity.ChatMode;
-import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.Game.GameStatus;
 import dev.aichessarena.entity.Game.PlayerType;
+import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.MoveAttempt.Outcome;
 import dev.aichessarena.entity.ReasoningEffort;
-import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.Tournament.AutoRunStatus;
 import dev.aichessarena.entity.Tournament.TournamentStatus;
+import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.TournamentParticipant;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.MoveAttemptRepository;
@@ -58,6 +57,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Durable runs (2.0): what happens to a game whose loop did not survive a backend restart. A "restart" here is
@@ -891,12 +891,12 @@ class DurableRunsIT {
                 announced.add(ids.indexOf(id) + " " + status + " " + uncertainRequestSentAt);
             }
             @Override public void broadcastRevision(UUID id, long revision,
-                                                    List<com.fasterxml.jackson.databind.node.ObjectNode> changes) {
+                                                    List<tools.jackson.databind.node.ObjectNode> changes) {
                 for (var change : changes) {
                     if (!change.has("uncertainRequest")) continue;
-                    revisions.add(ids.indexOf(id) + " " + change.get("type").asText() + " "
+                    revisions.add(ids.indexOf(id) + " " + change.get("type").asString() + " "
                             + change.get("uncertainRequest").asBoolean() + " "
-                            + change.get("uncertainRequestSentAt").asText(null));
+                            + change.get("uncertainRequestSentAt").asString(null));
                 }
             }
         }, dev.aichessarena.websocket.GameWebSocket.class);
@@ -1584,7 +1584,7 @@ class DurableRunsIT {
     private void configure(UUID id, String body) {
         try {
             runs.configure(id, json.readTree(body), true);
-        } catch (java.io.IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalArgumentException(e);
         }
     }

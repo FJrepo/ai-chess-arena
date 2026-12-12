@@ -46,6 +46,10 @@ The backend image also includes a Stockfish notice file at:
 
 If the bundled Stockfish version changes, update this file, the Dockerfile metadata, and the bundled notice files together.
 
+## Backend runtime
+
+The backend image includes [Quarkus 4.0.2](https://github.com/quarkusio/quarkus/tree/4.0.2) and the [Jackson Core](https://github.com/FasterXML/jackson-core) and [Jackson Databind](https://github.com/FasterXML/jackson-databind) 3.1.9 libraries. These components use the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Their JARs retain the upstream notices.
+
 ## chesslib
 
 - Component: chesslib Java chess library (`com.github.bhlangonijr:chesslib`)

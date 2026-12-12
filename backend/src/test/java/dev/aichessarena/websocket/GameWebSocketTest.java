@@ -1,7 +1,7 @@
 package dev.aichessarena.websocket;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.aichessarena.dto.GameDto.RunCapacity;
 import dev.aichessarena.dto.GameQualitySummaryDto;
 import dev.aichessarena.dto.MoveQualityDto;
@@ -96,9 +96,9 @@ class GameWebSocketTest {
         JsonNode turn = new ObjectMapper().readTree(endpoint.statusMessage(gameId, "IN_PROGRESS", null, null, 4,
                 java.math.BigDecimal.ONE, "WHITE", null, null, null, "OPTIONAL", null).toString());
 
-        assertEquals("gameStatus", change.get("type").asText());
+        assertEquals("gameStatus", change.get("type").asString());
         assertEquals(7L, change.get("statusRevision").asLong());
-        assertEquals("Rate limited", change.get("detail").asText());
+        assertEquals("Rate limited", change.get("detail").asString());
         assertFalse(turn.has("statusRevision"));
     }
 
@@ -116,7 +116,7 @@ class GameWebSocketTest {
 
         var queued = endpoint.objectMapper.readTree(sent.get(sent.size() - 2));
         var resumed = endpoint.objectMapper.readTree(sent.getLast());
-        assertEquals(requestedAt.toString(), queued.get("resumeRequestedAt").asText());
+        assertEquals(requestedAt.toString(), queued.get("resumeRequestedAt").asString());
         assertEquals(3, queued.at("/runCapacity/runningGames").asInt());
         assertEquals(3, queued.at("/runCapacity/maxConcurrentGames").asInt());
         assertTrue(resumed.get("resumeRequestedAt").isNull());
@@ -140,7 +140,7 @@ class GameWebSocketTest {
         var spendCheck = endpoint.objectMapper.readTree(sent.get(sent.size() - 2));
         var lookalike = endpoint.objectMapper.readTree(sent.getLast());
         assertTrue(spendCheck.get("uncertainRequest").asBoolean());
-        assertEquals("2026-11-18T10:00:00.123456Z", spendCheck.get("uncertainRequestSentAt").asText());
+        assertEquals("2026-11-18T10:00:00.123456Z", spendCheck.get("uncertainRequestSentAt").asString());
         assertFalse(lookalike.get("uncertainRequest").asBoolean());
         assertTrue(lookalike.get("uncertainRequestSentAt").isNull());
     }
@@ -370,24 +370,24 @@ class GameWebSocketTest {
         endpoint.broadcastMove(gameId, 1, "BLACK", "e5", "fen-2", "1. e4 e5", "admin-override", 0, 0, true, 5);
 
         ObjectMapper mapper = new ObjectMapper();
-        java.util.List<com.fasterxml.jackson.databind.JsonNode> moves = new java.util.ArrayList<>();
+        java.util.List<tools.jackson.databind.JsonNode> moves = new java.util.ArrayList<>();
         for (String message : sent) {
-            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(message);
-            if ("move".equals(node.path("type").asText())) {
+            tools.jackson.databind.JsonNode node = mapper.readTree(message);
+            if ("move".equals(node.path("type").asString())) {
                 moves.add(node);
             }
         }
         assertEquals(2, moves.size());
         assertEquals(1, moves.get(0).get("moveNumber").asInt());
-        assertEquals("WHITE", moves.get(0).get("color").asText());
+        assertEquals("WHITE", moves.get(0).get("color").asString());
         assertEquals(4, moves.get(0).get("statusRevision").asLong());
         assertEquals(1, moves.get(1).get("moveNumber").asInt());
-        assertEquals("BLACK", moves.get(1).get("color").asText());
+        assertEquals("BLACK", moves.get(1).get("color").asString());
         assertEquals(5, moves.get(1).get("statusRevision").asLong());
         assertTrue(moves.get(0).has("isOverride"));
         assertFalse(moves.get(0).get("isOverride").asBoolean());
         assertTrue(moves.get(1).get("isOverride").asBoolean());
-        assertEquals("admin-override", moves.get(1).get("modelId").asText());
+        assertEquals("admin-override", moves.get(1).get("modelId").asString());
     }
 
     @Test
@@ -405,16 +405,16 @@ class GameWebSocketTest {
         endpoint.broadcastGameStatus(gameId, "PAUSED", null, null, 3, java.math.BigDecimal.ZERO);
 
         ObjectMapper mapper = new ObjectMapper();
-        java.util.List<com.fasterxml.jackson.databind.JsonNode> statuses = new java.util.ArrayList<>();
+        java.util.List<tools.jackson.databind.JsonNode> statuses = new java.util.ArrayList<>();
         for (String message : sent) {
-            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(message);
-            if ("gameStatus".equals(node.path("type").asText())) {
+            tools.jackson.databind.JsonNode node = mapper.readTree(message);
+            if ("gameStatus".equals(node.path("type").asString())) {
                 statuses.add(node);
             }
         }
         assertEquals(3, statuses.size());
-        assertEquals("MANDATORY", statuses.get(0).get("tournamentChatMode").asText());
-        assertEquals("SPICY", statuses.get(0).get("tournamentBanterLevel").asText());
+        assertEquals("MANDATORY", statuses.get(0).get("tournamentChatMode").asString());
+        assertEquals("SPICY", statuses.get(0).get("tournamentBanterLevel").asString());
         assertTrue(statuses.get(1).get("tournamentBanterLevel").isNull());
         assertFalse(statuses.get(2).has("tournamentChatMode"));
         assertFalse(statuses.get(2).has("tournamentBanterLevel"));
@@ -462,13 +462,13 @@ class GameWebSocketTest {
         JsonNode msg = endpoint.evaluationMessage(gameId, 35, "BLACK", 338, null,
                 List.of(new PlyQualityDto(35, "BLACK", blunder), new PlyQualityDto(36, "WHITE", null)), summary);
 
-        assertEquals("evaluationUpdate", msg.path("type").asText());
+        assertEquals("evaluationUpdate", msg.path("type").asString());
         assertEquals(338, msg.path("evaluationCp").asInt());
         assertFalse(msg.has("evaluationMate"));
         JsonNode first = msg.path("qualities").get(0);
         assertEquals(35, first.path("moveNumber").asInt());
-        assertEquals("BLACK", first.path("color").asText());
-        assertEquals("BLUNDER", first.path("quality").path("judgement").asText());
+        assertEquals("BLACK", first.path("color").asString());
+        assertEquals("BLUNDER", first.path("quality").path("judgement").asString());
         assertEquals(618, first.path("quality").path("centipawnLoss").asInt());
         assertEquals(0.7372, first.path("quality").path("winChanceBefore").asDouble());
         assertTrue(first.path("quality").path("excluded").isNull());

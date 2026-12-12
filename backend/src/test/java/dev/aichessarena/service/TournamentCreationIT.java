@@ -115,11 +115,11 @@ class TournamentCreationIT {
     void validatesNumericBudgetLiteralsWithExactDecimalPrecision() {
         String path = "/api/tournaments";
         String body = """
-                {"name":"Exact numeric budget","generateBracket":false,"runSettings":{"budgetUsd":%s}}
+                {"name":"Exact numeric budget","runSettings":{"budgetUsd":%s},"generateBracket":false,"legalMoveHints":false}
                 """;
         given().contentType("application/json").body(body.formatted("9007199254740992.01"))
                 .post(path).then().statusCode(201)
-                .body("budgetUsdExact", org.hamcrest.Matchers.equalTo("9007199254740992.01"));
+                .body("budgetUsdExact", equalTo("9007199254740992.01"), "legalMoveHints", equalTo(false));
         given().contentType("application/json").body(body.formatted("9007199254740992.001"))
                 .post(path).then().statusCode(400);
     }

@@ -2,7 +2,6 @@ package dev.aichessarena.resource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
 import dev.aichessarena.service.InstanceAccess;
 import dev.aichessarena.service.Pkce;
@@ -14,6 +13,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
 
 class OpenRouterConfigResourceTest {
     @TempDir Path directory;

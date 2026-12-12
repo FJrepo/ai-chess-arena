@@ -118,9 +118,11 @@ class BenchmarkRunIT {
         });
     }
 
-    @Test
-    void requiresAClientRequestUuid() {
-        var response = given().contentType("application/json").body(REQUEST).post("/api/benchmarks");
+    @ParameterizedTest
+    @ValueSource(strings = {"", "null", "17", "{}", "[]"})
+    void requiresAClientRequestUuid(String value) {
+        String body = value.isEmpty() ? REQUEST : "{\"clientRequestId\":" + value + "," + REQUEST.substring(1);
+        var response = given().contentType("application/json").body(body).post("/api/benchmarks");
         if (response.statusCode() == 201) benchmarks.add(UUID.fromString(response.path("run.id")));
         response.then().statusCode(400);
     }

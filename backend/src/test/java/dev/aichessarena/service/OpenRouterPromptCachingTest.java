@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.bhlangonijr.chesslib.Board;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
@@ -16,13 +14,13 @@ import dev.aichessarena.repository.MoveRepository;
 import dev.aichessarena.service.OpenRouterService.ChatMsg;
 import dev.aichessarena.websocket.GameWebSocket;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -36,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Actual HTTP request contracts against an ephemeral loopback stub; no OpenRouter access. */
 class OpenRouterPromptCachingTest {
@@ -217,7 +217,7 @@ class OpenRouterPromptCachingTest {
         assertPlain(send(service, "google/gemini-pro", messages), messages);
         assertEquals(2, requests.size());
         assertBreakpoint(requests.getFirst().path("messages"), 0, messages);
-        var marked = (com.fasterxml.jackson.databind.node.ObjectNode) requests.getFirst().deepCopy();
+        var marked = (tools.jackson.databind.node.ObjectNode) requests.getFirst().deepCopy();
         marked.set("messages", requests.getLast().path("messages"));
         assertEquals(marked, requests.getLast(), "the fallback changes only message encoding and markers");
         // Even a refreshed catalog cannot re-enable a rejected ID during this process.
@@ -511,8 +511,8 @@ class OpenRouterPromptCachingTest {
         List<String> result = new ArrayList<>();
         for (JsonNode message : messages) {
             JsonNode content = message.path("content");
-            result.add(message.path("role").asText() + ":"
-                    + (content.isArray() ? content.get(0).path("text").asText() : content.asText()));
+            result.add(message.path("role").asString() + ":"
+                    + (content.isArray() ? content.get(0).path("text").asString() : content.asString()));
         }
         return result;
     }
@@ -521,8 +521,8 @@ class OpenRouterPromptCachingTest {
         assertEquals(messages.size(), wire.size());
         for (int i = 0; i < wire.size(); i++) {
             assertEquals(2, wire.get(i).size(), "only role and content are transmitted");
-            assertTrue(wire.get(i).path("content").isTextual());
-            assertEquals(messages.get(i).content(), wire.get(i).path("content").asText());
+            assertTrue(wire.get(i).path("content").isString());
+            assertEquals(messages.get(i).content(), wire.get(i).path("content").asString());
         }
         assertFalse(wire.toString().contains("cache_control"));
     }
@@ -531,7 +531,7 @@ class OpenRouterPromptCachingTest {
         assertEquals(messages.size(), wire.size());
         int markers = 0;
         for (int i = 0; i < wire.size(); i++) {
-            assertEquals(messages.get(i).role(), wire.get(i).path("role").asText());
+            assertEquals(messages.get(i).role(), wire.get(i).path("role").asString());
             assertEquals(2, wire.get(i).size());
             JsonNode content = wire.get(i).path("content");
             if (i == boundary) {
@@ -539,13 +539,13 @@ class OpenRouterPromptCachingTest {
                 assertEquals(1, content.size());
                 JsonNode block = content.get(0);
                 assertEquals(3, block.size());
-                assertEquals("text", block.path("type").asText());
-                assertEquals(messages.get(i).content(), block.path("text").asText());
+                assertEquals("text", block.path("type").asString());
+                assertEquals(messages.get(i).content(), block.path("text").asString());
                 assertEquals(JSON.createObjectNode().put("type", "ephemeral"), block.path("cache_control"));
                 markers++;
             } else {
-                assertTrue(content.isTextual(), "only the marked message needs content-array form");
-                assertEquals(messages.get(i).content(), content.asText());
+                assertTrue(content.isString(), "only the marked message needs content-array form");
+                assertEquals(messages.get(i).content(), content.asString());
             }
         }
         assertEquals(1, markers, "one breakpoint fits Anthropic's limit and is Gemini's last breakpoint");

@@ -3,11 +3,12 @@ package dev.aichessarena.service;
 import dev.aichessarena.dto.OpenRouterModelOptionDto;
 import dev.aichessarena.entity.ReasoningEffort;
 import dev.aichessarena.dto.OpenRouterModelsResponseDto;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -426,15 +427,15 @@ public class OpenRouterService {
             JsonNode json = strictTree(body);
             JsonNode error = json == null ? null : json.path("error");
             return json != null && json.isObject() && error.isObject()
-                    && (error.path("code").isNumber() || error.path("code").isTextual())
-                    && error.path("message").isTextual() && !error.path("message").asText().isBlank();
-        } catch (IOException e) {
+                    && (error.path("code").isNumber() || error.path("code").isString())
+                    && error.path("message").isString() && !error.path("message").asString().isBlank();
+        } catch (JacksonException e) {
             return false;
         }
     }
 
     /** Parses exactly one JSON value; trailing content (garbage or a second value) is an error. */
-    private JsonNode strictTree(String body) throws IOException {
+    private JsonNode strictTree(String body) {
         return body == null ? null
                 : objectMapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(body);
     }
@@ -447,14 +448,14 @@ public class OpenRouterService {
         JsonNode json;
         try {
             json = strictTree(responseBody);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             LOG.warnf("OpenRouter returned a non-JSON body for model %s", modelId);
             return LlmResponse.providerFailure(ProviderOutcome.RETRYABLE, 200,
                     "OpenRouter returned a malformed response", elapsed, responseBody).withDeliveryUncertain();
         }
         if (json == null || json.hasNonNull("error") || !json.path("choices").isArray()
                 || json.path("choices").isEmpty()) {
-            String providerMessage = json == null ? null : json.path("error").path("message").asText(null);
+            String providerMessage = json == null ? null : json.path("error").path("message").asString(null);
             LOG.warnf("OpenRouter returned no choices for model %s: %s", modelId, providerMessage);
             return withReportedUsage(LlmResponse.providerFailure(ProviderOutcome.RETRYABLE, 200,
                     providerMessage == null
@@ -470,17 +471,17 @@ public class OpenRouterService {
                     .withDeliveryUncertain();
         }
         JsonNode choice = json.path("choices").get(0);
-        String finishReason = choice.path("finish_reason").asText(null);
+        String finishReason = choice.path("finish_reason").asString(null);
         if (choice.hasNonNull("error") || "error".equals(finishReason)) {
             // A generation that failed midway: partial content, but the usage so far may be billed.
-            String providerMessage = choice.path("error").path("message").asText(null);
+            String providerMessage = choice.path("error").path("message").asString(null);
             LOG.warnf("OpenRouter reported an error inside the answer for model %s: %s", modelId, providerMessage);
             return withReportedUsage(LlmResponse.providerFailure(ProviderOutcome.RETRYABLE, 200,
                     providerMessage == null ? "OpenRouter reported an error inside the answer"
                             : "OpenRouter reported an error inside the answer: " + abbreviate(providerMessage),
                     elapsed, responseBody), responseBody).withDeliveryUncertain();
         }
-        String content = message.path("content").asText(null);
+        String content = message.path("content").asString(null);
         return new LlmResponse(content, 0, 0, null, elapsed, responseBody, false, null,
                 ProviderOutcome.OK, 200, finishReason, null).withUsage(json.path("usage"));
     }
@@ -490,7 +491,7 @@ public class OpenRouterService {
         try {
             JsonNode json = objectMapper.readTree(body);
             return json == null ? response : response.withUsage(json.path("usage"));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return response;
         }
     }
@@ -508,7 +509,7 @@ public class OpenRouterService {
         }
         Map<String, BigDecimal> savings = new HashMap<>();
         for (JsonNode model : snapshot.path("data")) {
-            String id = model.path("id").asText(null);
+            String id = model.path("id").asString(null);
             JsonNode pricing = model.path("pricing");
             BigDecimal input = nonNegativePrice(pricing.path("prompt"));
             BigDecimal read = nonNegativePrice(pricing.path("input_cache_read"));
@@ -536,7 +537,7 @@ public class OpenRouterService {
 
     private static BigDecimal nonNegativePrice(JsonNode node) {
         try {
-            BigDecimal price = new BigDecimal(node.asText(""));
+            BigDecimal price = new BigDecimal(node.asString(""));
             return price.signum() < 0 ? null : price;
         } catch (NumberFormatException e) {
             return null;
@@ -735,9 +736,9 @@ public class OpenRouterService {
         try {
             JsonNode json = body == null ? null : objectMapper.readTree(body);
             if (json != null) {
-                providerMessage = json.path("error").path("message").asText(null);
+                providerMessage = json.path("error").path("message").asString(null);
             }
-        } catch (IOException ignored) {
+        } catch (JacksonException ignored) {
             // Non-JSON error body; fall back to the status description.
         }
         String summary = switch (status) {
@@ -766,7 +767,7 @@ public class OpenRouterService {
         JsonNode rawModels = fetchRawModels();
         JsonNode data = rawModels.get("data");
         if (data == null || !data.isArray()) {
-            String error = rawModels.path("error").asText("Failed to fetch OpenRouter models");
+            String error = rawModels.path("error").asString("Failed to fetch OpenRouter models");
             return new OpenRouterModelsResponseDto(List.of(), 0, 0, error, parseCsv(featuredProvidersConfig));
         }
 
@@ -812,7 +813,7 @@ public class OpenRouterService {
         JsonNode data = rawModels.get("data");
         // The fallback for an unavailable catalog carries an empty "data" array plus an "error".
         if (data == null || !data.isArray() || rawModels.hasNonNull("error")) {
-            String reason = rawModels.path("error").asText("model catalog unavailable");
+            String reason = rawModels.path("error").asString("model catalog unavailable");
             LOG.warnf("Skipping strict model validation for '%s' (%s)", normalizedModelId, reason);
             return modelValidationFailOpen;
         }
@@ -856,7 +857,7 @@ public class OpenRouterService {
             return null;
         }
         for (JsonNode model : snapshot.path("data")) {
-            if (modelId.equals(model.path("id").asText(null))) {
+            if (modelId.equals(model.path("id").asString(null))) {
                 return model;
             }
         }
@@ -875,7 +876,7 @@ public class OpenRouterService {
                 return null;
             }
             for (JsonNode node : data) {
-                if (modelId.equals(node.path("id").asText(null))) {
+                if (modelId.equals(node.path("id").asString(null))) {
                     return node;
                 }
             }
@@ -1013,7 +1014,7 @@ public class OpenRouterService {
         Set<String> seenIds = new HashSet<>();
 
         for (JsonNode node : data) {
-            String id = node.path("id").asText(null);
+            String id = node.path("id").asString(null);
             if (id == null || id.isBlank() || seenIds.contains(id)) {
                 continue;
             }
@@ -1052,7 +1053,7 @@ public class OpenRouterService {
         JsonNode mandatory = reasoning.path("mandatory");
         return new OpenRouterModelOptionDto(
                 id,
-                buildDisplayName(id, node.path("name").asText(null)),
+                buildDisplayName(id, node.path("name").asString(null)),
                 provider,
                 extractContextLength(node),
                 parsePricePerMillion(pricing.path("prompt")),
@@ -1065,7 +1066,7 @@ public class OpenRouterService {
                 mandatory.isBoolean() ? mandatory.booleanValue() : null,
                 catalogReasoningEfforts(reasoning),
                 finiteNumber(node.path("benchmarks").path("artificial_analysis").path("intelligence_index")),
-                trimDescription(node.path("description").asText(null)),
+                trimDescription(node.path("description").asString(null)),
                 textOrNull(reasoning.path("default_effort"))
         );
     }
@@ -1160,7 +1161,7 @@ public class OpenRouterService {
         if (priceNode == null || priceNode.isMissingNode() || priceNode.isNull()) {
             return null;
         }
-        String rawPrice = priceNode.asText("").trim();
+        String rawPrice = priceNode.asString("").trim();
         if (rawPrice.isEmpty()) {
             return null;
         }
@@ -1209,10 +1210,10 @@ public class OpenRouterService {
     }
 
     private static String textOrNull(JsonNode node) {
-        if (node == null || !node.isTextual() || node.asText().isBlank()) {
+        if (node == null || !node.isString() || node.asString().isBlank()) {
             return null;
         }
-        return node.asText().trim();
+        return node.asString().trim();
     }
 
     /** Explicit null accepts every level; a missing field does not expose effort selection. */
@@ -1232,8 +1233,8 @@ public class OpenRouterService {
         }
         List<String> values = new ArrayList<>();
         for (JsonNode element : node) {
-            if (element.isTextual() && !element.asText().isBlank()) {
-                values.add(element.asText().trim());
+            if (element.isString() && !element.asString().isBlank()) {
+                values.add(element.asString().trim());
             }
         }
         return List.copyOf(values);
@@ -1247,7 +1248,7 @@ public class OpenRouterService {
         JsonNode parameters = modelNode.path("supported_parameters");
         if (parameters.isArray()) {
             for (JsonNode parameter : parameters) {
-                if ("reasoning".equals(parameter.asText())) {
+                if ("reasoning".equals(parameter.asString())) {
                     return true;
                 }
             }
@@ -1282,7 +1283,7 @@ public class OpenRouterService {
             return true;
         }
 
-        String modality = architecture.path("modality").asText("").toLowerCase(Locale.ROOT);
+        String modality = architecture.path("modality").asString("").toLowerCase(Locale.ROOT);
         if (modality.contains("text")) {
             return true;
         }
@@ -1290,7 +1291,7 @@ public class OpenRouterService {
         JsonNode outputModalities = architecture.get("output_modalities");
         if (outputModalities != null && outputModalities.isArray()) {
             for (JsonNode modalityNode : outputModalities) {
-                if ("text".equalsIgnoreCase(modalityNode.asText())) {
+                if ("text".equalsIgnoreCase(modalityNode.asString())) {
                     return true;
                 }
             }

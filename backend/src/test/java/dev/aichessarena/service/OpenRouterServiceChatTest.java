@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
 import dev.aichessarena.service.OpenRouterService.LlmResponse;
@@ -21,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 /** Contract tests: how OpenRouter HTTP outcomes are classified for the game engine. */
 class OpenRouterServiceChatTest {
@@ -840,7 +840,7 @@ class OpenRouterServiceChatTest {
     private static ObjectMapper slowObjectMapper(long delayMs) {
         return new ObjectMapper() {
             @Override
-            public String writeValueAsString(Object value) throws com.fasterxml.jackson.core.JsonProcessingException {
+            public String writeValueAsString(Object value) throws tools.jackson.core.JacksonException {
                 try {
                     Thread.sleep(delayMs);
                 } catch (InterruptedException e) {

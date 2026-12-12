@@ -74,6 +74,12 @@ class StockfishPracticeIT {
 
     @Test
     void invalidEloAndColorDoNotCreateAGame() {
+        given().contentType("application/json").body("{\"elo\":1500}")
+                .post("/api/games/practice/stockfish").then().statusCode(400)
+                .body("error", equalTo("Side must be WHITE or BLACK"));
+        given().contentType("application/json").body("{\"side\":3,\"elo\":1500}")
+                .post("/api/games/practice/stockfish").then().statusCode(400)
+                .body("error", equalTo("Side must be WHITE or BLACK"));
         given().contentType("application/json").body("{\"side\":\"WHITE\",\"elo\":1319}")
                 .post("/api/games/practice/stockfish").then().statusCode(400);
         given().contentType("application/json").body("{\"side\":\"WHITE\",\"elo\":1500.5}")

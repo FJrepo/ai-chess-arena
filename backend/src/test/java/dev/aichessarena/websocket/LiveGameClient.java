@@ -3,8 +3,6 @@ package dev.aichessarena.websocket;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -13,6 +11,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** A real subscribed network client for integration tests, with an explicit subscription barrier. */
 public final class LiveGameClient implements AutoCloseable, WebSocket.Listener {
@@ -61,7 +61,7 @@ public final class LiveGameClient implements AutoCloseable, WebSocket.Listener {
             String message = messages.poll(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             assertNotNull(message, "live client received " + type);
             JsonNode node = mapper.readTree(message);
-            if (type.equals(node.path("type").asText())) return node;
+            if (type.equals(node.path("type").asString())) return node;
         }
         throw new AssertionError("live client did not receive " + type);
     }

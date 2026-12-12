@@ -1,6 +1,5 @@
 package dev.aichessarena.resource;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import dev.aichessarena.service.InstanceAccess;
 import dev.aichessarena.service.OpenRouterConnection;
 import dev.aichessarena.service.OpenRouterKeyStore;
@@ -14,6 +13,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Map;
 import java.util.Set;
+import tools.jackson.databind.JsonNode;
 
 @Path("/api/config/openrouter")
 @Produces(MediaType.APPLICATION_JSON)
@@ -93,13 +93,13 @@ public class OpenRouterConfigResource {
 
     private static String text(JsonNode body, String name, Set<String> fields) {
         if (body == null || !body.isObject()) throw new IllegalArgumentException("Request body must be an object");
-        body.fieldNames().forEachRemaining(field -> {
+        body.propertyNames().forEach(field -> {
             if (!fields.contains(field)) throw new IllegalArgumentException("Unexpected request field");
         });
-        if (!body.path(name).isTextual() || body.path(name).asText().isBlank()) {
+        if (!body.path(name).isString() || body.path(name).asString().isBlank()) {
             throw new IllegalArgumentException("Required field missing or invalid: " + name);
         }
-        return body.path(name).asText();
+        return body.path(name).asString();
     }
 
     private Response response(Object body, String credential) {

@@ -1,8 +1,8 @@
 package dev.aichessarena.websocket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import dev.aichessarena.dto.GameDto.RunCapacity;
 import dev.aichessarena.dto.GameQualitySummaryDto;
 import dev.aichessarena.dto.PlyQualityDto;
@@ -150,7 +150,7 @@ public class GameWebSocket {
             return;
         }
 
-        String type = node.path("type").asText("");
+        String type = node.path("type").asString("");
         if (!"subscribe".equals(type) && !"unsubscribe".equals(type) && !"heartbeat".equals(type)
                 && !"watchLiveGames".equals(type)) {
             LOG.debugf("Ignoring unsupported WebSocket message type from %s", connection.id());
@@ -183,7 +183,7 @@ public class GameWebSocket {
 
         UUID gameId;
         try {
-            gameId = UUID.fromString(node.path("gameId").asText(""));
+            gameId = UUID.fromString(node.path("gameId").asString(""));
         } catch (IllegalArgumentException e) {
             LOG.debugf("Ignoring WebSocket message with invalid game ID from %s", connection.id());
             return;
@@ -234,7 +234,7 @@ public class GameWebSocket {
     }
 
     private static boolean changesLiveGames(ObjectNode change) {
-        return switch (change.path("type").asText()) {
+        return switch (change.path("type").asString()) {
             case "gameStatus", "committedMove", "evaluationUpdate", "gameDetailsChanged" -> true;
             default -> false;
         };
