@@ -2,11 +2,9 @@
 // Sizes to its content; the host caps the height (a sized flex parent, or
 // --move-list-max-height) and the list scrolls inside.
 // One grid for all rows (rows are display: contents), so the columns line up and stay compact:
-// move number | White | Black, left-aligned. A notation column is at least --move-cell-min wide
-// (a typical SAN). Extra annotations can wrap without widening the scoresheet.
+// move number | White | Black, left-aligned. Annotations wrap without widening the scoresheet.
 :host {
-  --move-number-width: 4ch;
-  --move-cell-min: 8ch;
+  --move-number-width: 3.5ch;
 
   display: flex;
   flex-direction: column;
@@ -47,8 +45,8 @@
   display: grid;
   grid-template-columns:
     var(--move-number-width)
-    minmax(var(--move-cell-min), 1fr)
-    minmax(var(--move-cell-min), 1fr);
+    minmax(0, 1fr)
+    minmax(0, 1fr);
   justify-content: start;
   column-gap: var(--app-space-1);
 }
@@ -99,8 +97,8 @@
   }
 
   &.active {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
+    background-color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
   }
 
   &:focus-visible {
@@ -127,7 +125,7 @@
 }
 
 // Move-quality annotation right after the SAN, as in printed notation; the colour carries the tone.
-// Smaller than the SAN, so a 7-character move with retries and ?? still fits --move-cell-min.
+// Keep annotations slightly smaller than SAN so longer moves can share the cell.
 .quality-badge {
   font-family: var(--mat-sys-label-small-font);
   font-size: 0.75rem;
@@ -189,11 +187,40 @@
   font-weight: normal;
 }
 
-.move-row:nth-child(even) .move:not(.active, :hover) {
+.move-row:nth-child(even) > :not(.active, :hover) {
   background: var(--app-table-zebra);
 }
+.move.active [class*='quality-'] {
+  color: inherit;
+}
+.move.linked:not(.active) {
+  box-shadow: inset 0 0 0 var(--app-rule-width) var(--app-info-border);
+}
+:host(.scored) :is(.move-heading, .move-list-scroll) {
+  grid-template-columns: var(--move-number-width) repeat(2, minmax(0, 1fr)) 5ch;
+}
+.row-eval {
+  grid-column: 4;
+  text-align: right;
+  font-size: var(--app-text-secondary-size);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+  padding-right: var(--app-space-1);
+}
+.current {
+  color: var(--mat-sys-primary);
+  font-weight: 700;
+}
+.move .chat-mark {
+  float: right;
+  width: var(--app-game-mark-size);
+  height: var(--app-game-mark-size);
+  font-size: var(--app-game-mark-size);
+  margin-top: var(--app-space-half);
+}
+
 :host-context(.reviewing) .move.active {
-  background: var(--app-info-fill);
-  color: var(--app-accent-info);
+  background: var(--app-accent-info);
+  color: var(--app-card-bg);
   box-shadow: inset var(--app-rule-width) 0 var(--app-accent-info);
 }

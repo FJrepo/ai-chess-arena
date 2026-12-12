@@ -18,6 +18,7 @@
   gap: var(--app-space-4);
 
   .header-left {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -125,7 +126,7 @@
     flex: none;
     justify-content: flex-end;
     align-items: center;
-    gap: 20px;
+    gap: var(--app-space-4);
 
     .quick-cost {
       border: 0;
@@ -145,7 +146,7 @@
       }
 
       .value {
-        font-size: 1.4rem;
+        font-size: var(--mat-sys-title-medium-size);
         font-weight: 800;
         color: var(--mat-sys-primary);
       }
@@ -464,5 +465,31 @@
   .cancel-tournament {
     margin-left: auto;
     color: var(--mat-sys-error);
+  }
+}
+
+.header-v2 {
+  padding-block: var(--app-space-2);
+  .auto-run-panel {
+    max-width: 55%;
+  }
+  .attention-count {
+    display: block;
+    font-weight: 400;
+    color: var(--mat-sys-on-surface-variant);
+  }
+  .attention-count.attention {
+    font-weight: 650;
+    color: var(--app-warning-text);
+  }
+  .run-status {
+    max-width: 16rem;
+    overflow-wrap: anywhere;
+  }
+  .run-summary {
+    flex: 1 1 auto;
+  }
+  .run-actions {
+    margin-left: auto;
   }
 }

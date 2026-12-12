@@ -16,14 +16,14 @@
 .plot {
   position: relative;
   height: var(--app-history-height);
-  margin-block: var(--app-space-1);
+  margin: var(--app-space-1) var(--app-space-2);
   background: var(--app-table-zebra);
 }
 svg {
   position: absolute;
-  width: calc(100% - var(--app-space-4));
+  width: 100%;
   height: 100%;
-  left: var(--app-space-2);
+  left: 0;
   overflow: visible;
 }
 path {
@@ -40,13 +40,10 @@ path {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.cursor {
-  stroke: var(--app-accent-info);
-}
 input {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: 0 auto auto calc(-1 * var(--app-space-2));
+  width: calc(100% + var(--app-space-4));
   height: 100%;
   margin: 0;
   cursor: crosshair;
@@ -54,4 +51,59 @@ input {
 }
 .plot:focus-within {
   outline: var(--app-rule-width) solid var(--app-accent-info);
+}
+.area {
+  fill: var(--mat-sys-primary-container);
+  opacity: 0.7;
+  stroke: none;
+}
+.cursor,
+.peak,
+.hint {
+  position: absolute;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.cursor {
+  top: 0;
+  height: 100%;
+  border-left: var(--app-rule-width) solid var(--app-accent-info);
+}
+.peak {
+  width: var(--app-space-2);
+  height: var(--app-space-2);
+  background: var(--app-card-bg);
+  border-radius: 50%;
+  border: var(--app-rule-width) solid var(--mat-sys-primary);
+  transform: translate(-50%, -50%);
+}
+.hint {
+  left: clamp(calc(var(--app-chart-hint) / 2), var(--cursor), 100% - var(--app-chart-hint) / 2);
+  max-width: min(var(--app-chart-hint), 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  bottom: 0;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  padding: var(--app-space-1) var(--app-space-2);
+  border-radius: var(--app-space-1);
+  font-size: var(--app-text-secondary-size);
+  white-space: nowrap;
+  z-index: 1;
+}
+.swing {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-top: var(--app-space-1);
+  padding: var(--app-space-1) 0;
+  color: var(--mat-sys-primary);
+  border: none;
+  background: none;
+  cursor: pointer;
+  font: var(--mat-sys-label-large);
+}
+.swing:hover {
+  text-decoration: underline;
 }

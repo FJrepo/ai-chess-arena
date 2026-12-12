@@ -10,7 +10,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - Focus mode enlarges the board. Replay pairs a selectable evaluation chart with position-specific chat and a shortcut back to live play.
-- Tournament views include individual games and a live final preview from the latest refresh.
+- Play through moves automatically, jump to the largest centipawn swing and inspect how a move changed the evaluation. The scoresheet links moves to chat and shows row evaluations.
+- Tournament views include individual games, a larger live final preview and selectable paths through the bracket. Live series show the score entering the game.
 
 ### Changed
 

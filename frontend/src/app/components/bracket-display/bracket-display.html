@@ -8,13 +8,17 @@
         aria-hidden="true"
       >
         @for (line of connectorPaths(); track line.id) {
-          <path class="connector" [attr.d]="line.d"></path>
+          <path
+            class="connector"
+            [class.traced]="path().has(line.from) && path().has(line.to)"
+            [attr.d]="line.d"
+          ></path>
         }
       </svg>
 
       <div class="bracket">
         @for (round of rounds(); track round.name) {
-          <div class="round">
+          <div class="round" [class.final-round]="round.name === 'Final'">
             <h3 class="round-title">
               {{ round.name }} <span>Best of {{ round.games[0].bestOf }}</span>
             </h3>
@@ -44,6 +48,7 @@
                   !series.currentGame.openingName;
                 <mat-card
                   [class.compact]="compact"
+                  [class.traced]="path().has(series.id)"
                   #matchCard
                   class="match-card"
                   [attr.data-game-id]="series.id"
@@ -75,9 +80,14 @@
                       {{ series.currentGame.openingEco }} · {{ series.currentGame.openingName }}
                     </p>
                   }
+                  @let white = whiteOf(series.currentGame);
+                  @let black = blackOf(series.currentGame);
                   <div class="players-block">
                     <div
                       class="player white"
+                      [class.on-path]="sameParticipant(traced(), white)"
+                      (pointerenter)="preview.set(isEmptySide(white) ? null : white)"
+                      (pointerleave)="preview.set(null)"
                       [class.winner]="isSeriesWinner(series, 'white')"
                       [class.loser]="isSeriesLoser(series, 'white')"
                     >
@@ -85,13 +95,30 @@
                       @if (series.whiteModelId) {
                         <app-provider-logo [modelId]="series.whiteModelId" [size]="17" />
                       }
-                      <span class="player-name">{{ series.whitePlayerName || 'TBD' }}</span>
+                      @if (series.roundName === 'Final' && !isEmptySide(white)) {
+                        <button
+                          type="button"
+                          class="player-name trace-player"
+                          (click)="togglePath(white)"
+                          [attr.aria-pressed]="sameParticipant(pinned(), white)"
+                          [attr.aria-label]="
+                            'Trace ' + series.whitePlayerName + ' through the bracket'
+                          "
+                        >
+                          {{ series.whitePlayerName }}
+                        </button>
+                      } @else {
+                        <span class="player-name">{{ series.whitePlayerName || 'TBD' }}</span>
+                      }
                       @if (showScore) {
                         <span class="player-score num">{{ series.whiteWins }}</span>
                       }
                     </div>
                     <div
                       class="player black"
+                      [class.on-path]="sameParticipant(traced(), black)"
+                      (pointerenter)="preview.set(isEmptySide(black) ? null : black)"
+                      (pointerleave)="preview.set(null)"
                       [class.winner]="isSeriesWinner(series, 'black')"
                       [class.loser]="isSeriesLoser(series, 'black')"
                     >
@@ -99,7 +126,21 @@
                       @if (series.blackModelId) {
                         <app-provider-logo [modelId]="series.blackModelId" [size]="17" />
                       }
-                      <span class="player-name">{{ series.blackPlayerName || 'TBD' }}</span>
+                      @if (series.roundName === 'Final' && !isEmptySide(black)) {
+                        <button
+                          type="button"
+                          class="player-name trace-player"
+                          (click)="togglePath(black)"
+                          [attr.aria-pressed]="sameParticipant(pinned(), black)"
+                          [attr.aria-label]="
+                            'Trace ' + series.blackPlayerName + ' through the bracket'
+                          "
+                        >
+                          {{ series.blackPlayerName }}
+                        </button>
+                      } @else {
+                        <span class="player-name">{{ series.blackPlayerName || 'TBD' }}</span>
+                      }
                       @if (showScore) {
                         <span class="player-score num">{{ series.blackWins }}</span>
                       }
@@ -116,7 +157,12 @@
                         [fen]="series.currentGame.currentFen"
                       />
                       <div>
-                        <p class="series-context">{{ series.detailLabel }}</p>
+                        <p class="series-context">
+                          @if (series.lastNotation) {
+                            <strong class="num">{{ series.lastNotation }}</strong> ·
+                          }
+                          {{ series.detailLabel }}
+                        </p>
                         <span>Position at last refresh</span>
                       </div>
                     </div>
@@ -191,7 +237,11 @@
                       @if (hasReviewableGame(series) && !series.isComplete) {
                         <button mat-button class="secondary-action" (click)="review(series)">
                           <mat-icon>history</mat-icon>
-                          Review Previous
+                          @if (series.roundName === 'Final' && series.lastFinishedGame) {
+                            Review game {{ series.lastFinishedGame.seriesGameNumber }}
+                          } @else {
+                            Review Previous
+                          }
                         </button>
                       }
                     </div>
@@ -223,3 +273,19 @@
     </div>
   </div>
 </div>
+
+@if (progress().total) {
+  <div class="progress">
+    <span
+      >{{ progress().decided }} of {{ progress().total }}
+      {{ progress().total === 1 ? 'match' : 'matches' }} decided</span
+    >
+    @if (pinned(); as selected) {
+      <button mat-button (click)="pinned.set(null)">
+        Clear path · {{ selected.name }} <mat-icon>close</mat-icon>
+      </button>
+    } @else if (rounds().at(-1)?.name === 'Final' && rounds().length > 1) {
+      <span>Select a finalist to trace their path</span>
+    }
+  </div>
+}

@@ -31,29 +31,115 @@
         </div>
       </div>
 
-      <div class="header-right">
-        <button
-          mat-stroked-button
-          class="export-trigger"
-          [matMenuTriggerFor]="exportMenu"
-          [disabled]="exporting()"
-          disabledInteractive
-        >
-          Export
-          <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
-        </button>
-        <mat-menu #exportMenu="matMenu" aria-label="Export tournament">
-          @for (format of exportFormats; track format) {
-            <button
-              mat-menu-item
-              (click)="exportTournament(format)"
-              [disabled]="exporting()"
-              [attr.aria-label]="'Download tournament ' + format.toUpperCase()"
-            >
-              {{ format.toUpperCase() }}
-            </button>
+      @if (t.status !== 'CREATED') {
+        @let showRunTotals = hasActiveRun() || t.autoRunStatus === 'FINISHED';
+        <section class="auto-run-panel">
+          <div class="run-summary">
+            <p #runStatus class="run-status" role="status" tabindex="-1">
+              {{
+                t.autoRunStatus === 'RUNNING'
+                  ? 'Running'
+                  : t.autoRunStatus === 'PAUSED'
+                    ? 'Paused'
+                    : t.autoRunStatus === 'FINISHED'
+                      ? 'Finished'
+                      : 'Auto-run off'
+              }}
+              @if (showRunTotals || liveGames.length) {
+                · <span class="num">{{ liveGames.length }}</span>
+                {{ liveGames.length === 1 ? 'game' : 'games' }} running
+                @if (showRunTotals) {
+                  (limit <span class="num">{{ t.maxConcurrentGames ?? 2 }}</span>)
+                }
+              }
+              @if (showRunTotals) {
+                <span class="cdk-visually-hidden"
+                  >· {{ runSpend() | currency: 'USD' }}
+                  @if (t.budgetUsd !== null && t.budgetUsd !== undefined) {
+                    of
+                    {{
+                      t.budgetUsdExact ? '$' + t.budgetUsdExact : (t.budgetUsd | currency: 'USD')
+                    }}
+                  }
+                  spent
+                  @if (t.budgetUsd === null || t.budgetUsd === undefined) {
+                    · no budget cap
+                  }
+                </span>
+                <span class="cdk-visually-hidden">·&ngsp;</span>
+                <span class="attention-count" [class.attention]="attentionGames() > 0"
+                  >{{ attentionGames() }} need attention</span
+                >
+              } @else {
+                · limit {{ runConcurrency }} ·
+                @if (!validRunBudget) {
+                  budget needs correction
+                } @else if (runBudgetUsd !== null) {
+                  {{
+                    t.budgetUsdExact && !runBudgetChanged
+                      ? '$' + t.budgetUsdExact
+                      : (runBudgetUsd | currency: 'USD')
+                  }}
+                  budget
+                } @else {
+                  no budget cap
+                }
+              }
+              @if (!showRunTotals && attentionGames() > 0) {
+                · <span class="attention">{{ attentionGames() }} need attention</span>
+              }
+            </p>
+            @if (liveGames.length === 1) {
+              <a #watchLive mat-flat-button [routerLink]="['/games', liveGames[0].id]"
+                >Watch live</a
+              >
+            } @else if (liveGames.length > 1) {
+              <button #watchLive mat-flat-button [matMenuTriggerFor]="liveMenu">
+                Watch live
+                <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
+              </button>
+              <mat-menu #liveMenu="matMenu" aria-label="Watch live">
+                @for (game of liveGames; track game.id) {
+                  <a mat-menu-item class="live-matchup" [routerLink]="['/games', game.id]">
+                    {{ game.bracketRound || 'Unknown round' }} · Match
+                    {{ game.bracketPosition === null ? '?' : game.bracketPosition + 1 }}:
+                    {{ game.whitePlayerName || 'TBD' }} vs {{ game.blackPlayerName || 'TBD' }}
+                  </a>
+                }
+              </mat-menu>
+            }
+          </div>
+          @if (t.status === 'IN_PROGRESS') {
+            <div class="run-actions">
+              @if (t.autoRunStatus === 'RUNNING') {
+                <button
+                  mat-stroked-button
+                  class="pause-run"
+                  (click)="pauseRun()"
+                  [disabled]="!canRun()"
+                >
+                  Pause auto-run
+                </button>
+              } @else if (runSettingsChanged && view() !== 'Settings') {
+                <button mat-stroked-button class="review-limits" (click)="view.set('Settings')">
+                  Review limits
+                </button>
+              } @else {
+                <button
+                  mat-raised-button
+                  color="primary"
+                  class="start-run"
+                  (click)="runTournament()"
+                  [disabled]="!canRun() || !validRunSettings"
+                >
+                  {{ t.autoRunStatus === 'PAUSED' ? 'Resume run' : 'Run tournament' }}
+                </button>
+              }
+            </div>
           }
-        </mat-menu>
+        </section>
+      }
+      <div class="header-right">
         <button
           class="quick-cost"
           (click)="view.set(t.status === 'IN_PROGRESS' ? 'Settings' : 'Spending')"
@@ -77,113 +163,32 @@
             ></span>
           }
         </button>
+        <button
+          mat-stroked-button
+          class="export-trigger"
+          [matMenuTriggerFor]="exportMenu"
+          [disabled]="exporting()"
+          disabledInteractive
+        >
+          Export
+          <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
+        </button>
+        <mat-menu #exportMenu="matMenu" aria-label="Export tournament">
+          @for (format of exportFormats; track format) {
+            <button
+              mat-menu-item
+              (click)="exportTournament(format)"
+              [disabled]="exporting()"
+              [attr.aria-label]="'Download tournament ' + format.toUpperCase()"
+            >
+              {{ format.toUpperCase() }}
+            </button>
+          }
+        </mat-menu>
       </div>
     </div>
-
-    @if (t.status !== 'CREATED') {
-      @let showRunTotals = hasActiveRun() || t.autoRunStatus === 'FINISHED';
-      <section class="auto-run-panel">
-        <div class="run-summary">
-          <p #runStatus class="run-status" role="status" tabindex="-1">
-            {{
-              t.autoRunStatus === 'RUNNING'
-                ? 'Running'
-                : t.autoRunStatus === 'PAUSED'
-                  ? 'Paused'
-                  : t.autoRunStatus === 'FINISHED'
-                    ? 'Finished'
-                    : 'Auto-run off'
-            }}
-            @if (showRunTotals || liveGames.length) {
-              · <span class="num">{{ liveGames.length }}</span>
-              {{ liveGames.length === 1 ? 'game' : 'games' }} running
-              @if (showRunTotals) {
-                (limit <span class="num">{{ t.maxConcurrentGames ?? 2 }}</span>)
-              }
-            }
-            @if (showRunTotals) {
-              · {{ runSpend() | currency: 'USD' }}
-              @if (t.budgetUsd !== null && t.budgetUsd !== undefined) {
-                of
-                {{ t.budgetUsdExact ? '$' + t.budgetUsdExact : (t.budgetUsd | currency: 'USD') }}
-              }
-              spent
-              @if (t.budgetUsd === null || t.budgetUsd === undefined) {
-                · no budget cap
-              }
-              ·
-              <span [class.attention]="attentionGames() > 0"
-                >{{ attentionGames() }} need attention</span
-              >
-            } @else {
-              · limit {{ runConcurrency }} ·
-              @if (!validRunBudget) {
-                budget needs correction
-              } @else if (runBudgetUsd !== null) {
-                {{
-                  t.budgetUsdExact && !runBudgetChanged
-                    ? '$' + t.budgetUsdExact
-                    : (runBudgetUsd | currency: 'USD')
-                }}
-                budget
-              } @else {
-                no budget cap
-              }
-            }
-            @if (!showRunTotals && attentionGames() > 0) {
-              · <span class="attention">{{ attentionGames() }} need attention</span>
-            }
-          </p>
-          @if (liveGames.length === 1) {
-            <a #watchLive mat-flat-button [routerLink]="['/games', liveGames[0].id]">Watch live</a>
-          } @else if (liveGames.length > 1) {
-            <button #watchLive mat-flat-button [matMenuTriggerFor]="liveMenu">
-              Watch live
-              <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
-            </button>
-            <mat-menu #liveMenu="matMenu" aria-label="Watch live">
-              @for (game of liveGames; track game.id) {
-                <a mat-menu-item class="live-matchup" [routerLink]="['/games', game.id]">
-                  {{ game.bracketRound || 'Unknown round' }} · Match
-                  {{ game.bracketPosition === null ? '?' : game.bracketPosition + 1 }}:
-                  {{ game.whitePlayerName || 'TBD' }} vs {{ game.blackPlayerName || 'TBD' }}
-                </a>
-              }
-            </mat-menu>
-          }
-        </div>
-        @if (t.status === 'IN_PROGRESS') {
-          <div class="run-actions">
-            @if (t.autoRunStatus === 'RUNNING') {
-              <button
-                mat-stroked-button
-                class="pause-run"
-                (click)="pauseRun()"
-                [disabled]="!canRun()"
-              >
-                Pause auto-run
-              </button>
-            } @else if (runSettingsChanged && view() !== 'Settings') {
-              <button mat-stroked-button class="review-limits" (click)="view.set('Settings')">
-                Review limits
-              </button>
-            } @else {
-              <button
-                mat-raised-button
-                color="primary"
-                class="start-run"
-                (click)="runTournament()"
-                [disabled]="!canRun() || !validRunSettings"
-              >
-                {{ t.autoRunStatus === 'PAUSED' ? 'Resume run' : 'Run tournament' }}
-              </button>
-            }
-          </div>
-        }
-        @if (t.autoRunPauseReason) {
-          <p class="attention" role="status">{{ t.autoRunPauseReason }}</p>
-        }
-      </section>
+    @if (t.autoRunPauseReason) {
+      <p class="attention" role="status">{{ t.autoRunPauseReason }}</p>
     }
 
     <nav class="sections" aria-label="Tournament views">

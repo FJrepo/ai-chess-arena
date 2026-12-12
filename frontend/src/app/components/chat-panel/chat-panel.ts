@@ -42,6 +42,9 @@ export class ChatPanel implements AfterViewChecked {
   }
   @Input() moves: Move[] = [];
   @Input() reviewIndex: number | null = null;
+  @Input() hovered: number | null = null;
+  @Output() preview = new EventEmitter<number | null>();
+  @Output() latest = new EventEmitter<void>();
   @Input() laterMessages = 0;
   readonly notation = moveNotation;
 

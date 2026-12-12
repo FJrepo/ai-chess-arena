@@ -1,10 +1,17 @@
 <mat-card class="chat-card">
+  <ng-content />
   <mat-card-header>
     <div class="chat-heading">
       <mat-card-title [id]="titleId">Chat</mat-card-title>
       <span class="chat-meta">
         @if (reviewIndex !== null) {
-          Replay · {{ laterMessages }} later {{ laterMessages === 1 ? 'message' : 'messages' }}
+          @if (laterMessages) {
+            <button type="button" class="later" (click)="latest.emit()">
+              {{ laterMessages }} later {{ laterMessages === 1 ? 'message' : 'messages' }} →
+            </button>
+          } @else {
+            Replay
+          }
         } @else {
           Newest first
           @if (chatModeLabel(); as label) {
@@ -22,6 +29,10 @@
         <div
           class="chat-message"
           [class.selected]="index === reviewIndex"
+          [class.latest]="reviewIndex === null && index !== undefined && index === moves.length - 1"
+          [class.linked]="hovered !== null && hovered === index"
+          (pointerenter)="preview.emit(index ?? null)"
+          (pointerleave)="preview.emit(null)"
           [class.white-msg]="msg.senderColor === 'WHITE'"
           [class.black-msg]="msg.senderColor === 'BLACK'"
         >

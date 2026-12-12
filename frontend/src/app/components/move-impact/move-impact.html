@@ -1,0 +1,35 @@
+@if (point(); as shown) {
+  @let largest = history().largest;
+  <div class="summary">
+    <div>
+      <strong class="label">
+        @if (largest !== null && history().points[largest] === shown) {
+          Largest swing ·
+        }
+        {{ shown.label }}</strong
+      >
+      @if (squares(); as step) {
+        <h3>{{ piece()?.name }} · {{ step.from }} → {{ step.to }}</h3>
+      }
+    </div>
+    @if (dismissible()) {
+      <button type="button" aria-label="Close move explanation" (click)="dismiss.emit()">×</button>
+    } @else if (piece(); as icon) {
+      <img [src]="icon.src" alt="" />
+    }
+  </div>
+  <div class="summary">
+    <span>White’s evaluation</span>
+    <span class="num">
+      @if (shown.previous !== null) {
+        {{ history().points[shown.previous].precise }} →
+      }
+      {{ shown.precise }}</span
+    >
+  </div>
+  @if (change(); as text) {
+    <div class="change">{{ text }}</div>
+  }
+} @else {
+  <strong class="label">Starting position</strong>
+}

@@ -1,3 +1,4 @@
+import { MoveImpact } from '../../components/move-impact/move-impact';
 import { GameConfigurationHistory } from '../../components/game-configuration-history/game-configuration-history';
 import { OpenRouterAccess } from '../../services/openrouter-access';
 import { BoardThemeService } from '../../services/board-theme.service';
@@ -54,6 +55,8 @@ import {
   TruncationEffortChoice,
 } from '../../components/game-info-bar/game-info-bar';
 import { Observable, Observer, of, Subscription, switchMap, take, tap, timeout, timer } from 'rxjs';
+import { previousPly, replayHistory } from '../../utils/replay';
+import { seriesLead } from '../../utils/series-score';
 import { deriveCapturedMaterial } from '../../utils/captured-material';
 import { pieceImage, pieceName } from '../../utils/piece-assets';
 import { moveNotation, sortMovesInPlayOrder } from '../../utils/move-order';
@@ -158,6 +161,7 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 16384;
     CurrencyPipe,
     NgTemplateOutlet,
     EvaluationHistory,
+    MoveImpact,
     ProviderLogoComponent,
     RouterLink,
     ChessboardComponent,
@@ -178,6 +182,33 @@ export class GameView implements OnInit, OnDestroy {
   readonly focusMode = signal(false);
   readonly detailsOpen = signal(false);
   readonly tournamentName = signal('');
+  readonly seriesStanding = signal<string | null>(null);
+  readonly hovered = signal<number | null>(null);
+  readonly playing = signal(false);
+  readonly inspectedSwing = signal<number | null>(null);
+  readonly showingImpact = computed(
+    () =>
+      this.reviewing() ||
+      (this.inspectedSwing() !== null &&
+        this.inspectedSwing() === this.currentMoveIndex() &&
+        this.inspectedSwing() === this.history().largest),
+  );
+  private playback?: ReturnType<typeof setInterval>;
+  readonly history = computed(() =>
+    replayHistory(this.moves(), this.game(), this.chatMoveIndexByPly()),
+  );
+  readonly selectedPoint = computed(() =>
+    this.currentMoveIndex() < 0 ? null : this.history().points[this.currentMoveIndex()],
+  );
+  readonly messageIndices = computed(() => {
+    const positions = this.chatMoveIndexByPly();
+    const indices = new Set<number>();
+    for (const msg of this.chatMessages()) {
+      const index = positions.get(plyKey(msg.moveNumber, msg.senderColor));
+      if (index !== undefined) indices.add(index);
+    }
+    return indices;
+  });
   readonly statusLabel = gameStatusLabel;
   readonly notation = moveNotation;
   readonly reviewing = computed(() => this.currentMoveIndex() < this.moves().length - 1);
@@ -393,8 +424,14 @@ export class GameView implements OnInit, OnDestroy {
     if (!move) {
       return null;
     }
-    const previousFen = idx === 0 ? START_FEN : moveList[idx - 1].fen;
-    return lastMoveSquares(previousFen, move.fen);
+    const previous = previousPly(move, this.chatMoveIndexByPly());
+    const previousFen =
+      previous !== null
+        ? moveList[previous].fen
+        : move.moveNumber === 1 && move.color === 'WHITE'
+          ? START_FEN
+          : null;
+    return previousFen ? lastMoveSquares(previousFen, move.fen) : null;
   });
 
   readonly creatingPractice = signal(false);
@@ -496,6 +533,7 @@ export class GameView implements OnInit, OnDestroy {
   chatMoveIndexByPly = computed(() => {
     const byPly = new Map<string, number>();
     this.moves().forEach((move, index) => {
+      if (move.isCanonical === false) return;
       const key = plyKey(move.moveNumber, move.color);
       if (!byPly.has(key) || move.isCanonical === true) byPly.set(key, index);
     });
@@ -662,6 +700,7 @@ export class GameView implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.stopPlayback();
     this.layoutObserver?.disconnect();
     this.ws.unsubscribeFromGame(this.gameId);
     this.wsSub?.unsubscribe();
@@ -815,6 +854,9 @@ export class GameView implements OnInit, OnDestroy {
             )
           : -1,
     );
+    if (this.playing() && (!this.reviewing() || (selected && this.currentMoveIndex() < 0))) {
+      this.stopPlayback();
+    }
     if (game.attempts) {
       this.attemptsSub?.unsubscribe();
       this.attempts.set(game.attempts);
@@ -848,6 +890,7 @@ export class GameView implements OnInit, OnDestroy {
         this.turnState.setMoveTimeoutSeconds(tournament.moveTimeoutSeconds ?? null);
         this.tournamentMaxOutputTokens.set(tournament.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS);
         this.tournamentName.set(tournament.name);
+        this.seriesStanding.set(seriesLead(game, tournament.games ?? []));
         this.tournamentChatMode.set(tournament.chatMode ?? 'OPTIONAL');
         this.tournamentBanterLevel.set(tournament.banterLevel ?? null);
         this.tournamentReasoningEffort.set(
@@ -1352,7 +1395,37 @@ export class GameView implements OnInit, OnDestroy {
     event.preventDefault();
   }
 
+  togglePlayback() {
+    if (this.playing()) return this.stopPlayback();
+    if (!this.moves().length) return;
+    if (!this.reviewing()) this.goFirst();
+    this.playing.set(true);
+    this.playback = setInterval(() => {
+      if (this.reviewing()) this.selectPosition(this.currentMoveIndex() + 1);
+      if (!this.reviewing()) this.stopPlayback();
+    }, 1200);
+  }
+
+  stopPlayback() {
+    clearInterval(this.playback);
+    this.playback = undefined;
+    this.playing.set(false);
+  }
+
+  showSwing(index: number) {
+    this.goToMove(index);
+    // A swing can be the latest ply. Its explanation must not put a live game into replay.
+    if (!this.reviewing()) this.inspectedSwing.set(index);
+  }
+
   goToMove(index: number) {
+    this.inspectedSwing.set(null);
+    this.stopPlayback();
+    this.hovered.set(null);
+    this.selectPosition(index);
+  }
+
+  private selectPosition(index: number) {
     if (index !== this.currentMoveIndex()) this.pendingPromotion.set(null);
     this.moveList?.revealSelectedMove();
     this.currentMoveIndex.set(index);

@@ -5,6 +5,7 @@ import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
+import { seriesLead } from '../../utils/series-score';
 import { TournamentBracket } from './tournament-bracket';
 import { ApiService } from '../../services/api.service';
 import { BracketDrawMode, Game, Tournament } from '../../models/tournament.model';
@@ -294,6 +295,26 @@ describe('TournamentBracket', () => {
     expect(element.querySelector('.run-summary')?.textContent).not.toContain('Watch live');
   });
 
+  it('reports the score entering a game without leaking later results', () => {
+    const second = finalGame({
+      seriesBestOf: 3,
+      seriesGameNumber: 2,
+      whiteParticipantId: 'a',
+      blackParticipantId: 'b',
+    });
+    const first = finalGame({
+      seriesBestOf: 3,
+      whiteParticipantId: 'b',
+      blackParticipantId: 'a',
+      result: 'WHITE_FORFEIT',
+    });
+    const third = finalGame({ ...second, seriesGameNumber: 3 });
+    expect(seriesLead(second, [third, first, second])).toBe('White leads the series 1–0');
+    expect(seriesLead(second, [])).toBeNull();
+    expect(seriesLead(second, [{ ...first, result: 'DRAW' }])).toBe('Series tied 0–0');
+    expect(seriesLead(second, [{ ...first, seriesId: 'other' }])).toBeNull();
+  });
+
   it('shows the live final snapshot and lets every previous game be reviewed without losing edits', () => {
     const { fixture, component, current } = runPage('IN_PROGRESS', 'RUNNING');
     const final = finalGame({
@@ -315,7 +336,7 @@ describe('TournamentBracket', () => {
     expect(el.querySelectorAll('.mini .square')).toHaveLength(64);
     expect(el.querySelector('.mini .interactive')).toBeNull();
     expect(component.budgetPercent()).toBe(100);
-    expect(el.querySelector('.secondary-action')?.textContent).toContain('Review Previous');
+    expect(el.querySelector('.secondary-action')?.textContent).toContain('Review game 1');
     el.querySelector<HTMLButtonElement>('.quick-cost')!.click();
     fixture.detectChanges();
     expect(component.view()).toBe('Settings');

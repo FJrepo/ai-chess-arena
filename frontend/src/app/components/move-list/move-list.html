@@ -1,6 +1,9 @@
 @if (!compact && movePairs().length) {
   <div class="move-heading num" aria-hidden="true">
     <span>#</span><span>White</span><span>Black</span>
+    @if (history?.hasScores) {
+      <span class="row-eval" title="White’s evaluation after the last move in each row">Eval</span>
+    }
   </div>
 }
 <div
@@ -19,16 +22,22 @@
           type="button"
           class="move white-move"
           [class.active]="currentIndex === pair.whiteIdx"
+          [class.linked]="hovered === pair.whiteIdx"
+          (pointerenter)="preview.emit(pair.whiteIdx)"
+          (pointerleave)="preview.emit(null)"
           [class.book-move]="pair.white.isBook"
           [attr.aria-current]="currentIndex === pair.whiteIdx ? 'step' : null"
           [attr.tabindex]="tabIndexFor(pair.whiteIdx)"
           [attr.data-ply]="pair.whiteIdx"
           (focus)="focusedIndex = pair.whiteIdx"
-          [attr.aria-label]="moveLabel(pair.white)"
+          [attr.aria-label]="moveLabel(pair.white, pair.whiteIdx)"
           [attr.title]="tooltip(pair.white)"
           (click)="onMoveClick(pair.whiteIdx)"
         >
           <span class="san">{{ pair.white.san }}</span>
+          @if (messages.has(pair.whiteIdx)) {
+            <mat-icon class="chat-mark" aria-hidden="true">chat_bubble_outline</mat-icon>
+          }
           @if (pair.white.isBook) {
             <span class="book-badge">book</span>
           }
@@ -50,16 +59,22 @@
           type="button"
           class="move black-move"
           [class.active]="currentIndex === pair.blackIdx"
+          [class.linked]="hovered === pair.blackIdx"
+          (pointerenter)="preview.emit(pair.blackIdx)"
+          (pointerleave)="preview.emit(null)"
           [class.book-move]="pair.black.isBook"
           [attr.aria-current]="currentIndex === pair.blackIdx ? 'step' : null"
           [attr.tabindex]="tabIndexFor(pair.blackIdx)"
           [attr.data-ply]="pair.blackIdx"
           (focus)="focusedIndex = pair.blackIdx"
-          [attr.aria-label]="moveLabel(pair.black)"
+          [attr.aria-label]="moveLabel(pair.black, pair.blackIdx)"
           [attr.title]="tooltip(pair.black)"
           (click)="onMoveClick(pair.blackIdx)"
         >
           <span class="san">{{ pair.black.san }}</span>
+          @if (messages.has(pair.blackIdx)) {
+            <mat-icon class="chat-mark" aria-hidden="true">chat_bubble_outline</mat-icon>
+          }
           @if (pair.black.isBook) {
             <span class="book-badge">book</span>
           }
@@ -75,6 +90,16 @@
             <span class="retry-badge" title="Retries">{{ pair.black.retryCount }}</span>
           }
         </button>
+      }
+      @if (history?.hasScores) {
+        @let index = pair.black ? pair.blackIdx : pair.whiteIdx;
+        @let point = history?.points?.[index];
+        <span
+          class="row-eval"
+          [class.current]="currentIndex === index"
+          [attr.title]="'After ' + point?.label"
+          >{{ point?.score }}</span
+        >
       }
     </div>
   } @empty {

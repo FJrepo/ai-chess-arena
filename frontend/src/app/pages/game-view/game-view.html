@@ -72,7 +72,10 @@
           </button>
         }
       } @else {
-        <span class="state">{{ statusLabel(g.status) }}</span>
+        <span class="state" [class.live]="isLive()">{{ statusLabel(g.status) }}</span>
+        @if (isLive() && seriesStanding(); as standing) {
+          <span class="series-standing" [title]="standing">{{ standing }}</span>
+        }
       }
     </div>
     @if (g.openingName) {
@@ -143,11 +146,11 @@
       [class.top]="white === flipped()"
       [class.bottom]="white !== flipped()"
     >
-      <span class="side-dot" [attr.aria-label]="white ? 'White' : 'Black'" role="img"></span>
       @if (model) {
         <app-provider-logo [modelId]="model" [size]="22" />
       }
       <strong class="player-name" [title]="player">{{ player }}</strong>
+      <span class="side-label"><span class="side-dot"></span>{{ white ? 'White' : 'Black' }}</span>
       <div
         class="capture-pieces"
         [class.has-pieces]="captures.length"
@@ -290,78 +293,12 @@
         }
 
         <div class="board-controls">
-          <button
-            mat-icon-button
-            (click)="goFirst()"
-            matTooltip="First move"
-            aria-label="First move"
-          >
-            <mat-icon>first_page</mat-icon>
-          </button>
-          <button
-            mat-icon-button
-            (click)="goPrev()"
-            matTooltip="Previous move"
-            aria-label="Previous move"
-          >
-            <mat-icon>chevron_left</mat-icon>
-          </button>
-          <button mat-icon-button (click)="goNext()" matTooltip="Next move" aria-label="Next move">
-            <mat-icon>chevron_right</mat-icon>
-          </button>
-          <button
-            #lastButton
-            mat-icon-button
-            (click)="goLast()"
-            matTooltip="Last move"
-            aria-label="Last move"
-          >
-            <mat-icon>last_page</mat-icon>
-          </button>
-          <button
-            mat-icon-button
-            (click)="flipBoard()"
-            matTooltip="Flip board"
-            aria-label="Flip board"
-          >
-            <mat-icon>swap_vert</mat-icon>
-          </button>
-          <button mat-button [matMenuTriggerFor]="boardMenu" aria-label="Board colours">
-            <mat-icon>palette</mat-icon>
-            Board
-          </button>
-          <mat-menu #boardMenu="matMenu">
-            @for (option of boardTheme.options; track option.value) {
-              <button
-                mat-menu-item
-                role="menuitemradio"
-                [attr.aria-checked]="boardTheme.theme() === option.value"
-                (click)="boardTheme.select(option.value)"
-              >
-                <mat-icon aria-hidden="true">{{
-                  boardTheme.theme() === option.value ? 'check' : ''
-                }}</mat-icon>
-                <span
-                  class="board-swatch"
-                  [attr.data-board]="option.value"
-                  aria-hidden="true"
-                ></span>
-                {{ option.label }}
-              </button>
-            }
-          </mat-menu>
-          <button
-            mat-icon-button
-            (click)="exportPgn()"
-            matTooltip="Export PGN"
-            aria-label="Export PGN"
-          >
-            <mat-icon>download</mat-icon>
-          </button>
           @if (practicePly() !== null) {
             <button
               mat-button
+              class="practice-trigger"
               [matMenuTriggerFor]="practiceSides"
+              (menuOpened)="stopPlayback()"
               [disabled]="creatingPractice() || !gameActionsAvailable()"
             >
               Play from here
@@ -373,7 +310,100 @@
                 </button>
               }
             </mat-menu>
+          } @else {
+            <span class="shown-move num">{{ selectedPoint()?.label || 'Start' }}</span>
           }
+          <div class="transport">
+            <button
+              mat-icon-button
+              (click)="goFirst()"
+              matTooltip="First move"
+              aria-label="First move"
+            >
+              <mat-icon>first_page</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              (click)="goPrev()"
+              matTooltip="Previous move"
+              aria-label="Previous move"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              class="playback"
+              [disabled]="!moves().length"
+              (click)="togglePlayback()"
+              [attr.aria-label]="playing() ? 'Pause replay' : 'Play moves'"
+              [title]="playing() ? 'Pause replay' : 'Play moves'"
+            >
+              <mat-icon>{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              (click)="goNext()"
+              matTooltip="Next move"
+              aria-label="Next move"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+            <button
+              #lastButton
+              mat-icon-button
+              (click)="goLast()"
+              matTooltip="Last move"
+              aria-label="Last move"
+            >
+              <mat-icon>last_page</mat-icon>
+            </button>
+          </div>
+          <div class="board-tools">
+            <button
+              mat-icon-button
+              (click)="flipBoard()"
+              matTooltip="Flip board"
+              aria-label="Flip board"
+            >
+              <mat-icon>swap_vert</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              [matMenuTriggerFor]="boardMenu"
+              aria-label="Board colours"
+              title="Board colours"
+            >
+              <mat-icon>palette</mat-icon>
+            </button>
+            <mat-menu #boardMenu="matMenu">
+              @for (option of boardTheme.options; track option.value) {
+                <button
+                  mat-menu-item
+                  role="menuitemradio"
+                  [attr.aria-checked]="boardTheme.theme() === option.value"
+                  (click)="boardTheme.select(option.value)"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    boardTheme.theme() === option.value ? 'check' : ''
+                  }}</mat-icon>
+                  <span
+                    class="board-swatch"
+                    [attr.data-board]="option.value"
+                    aria-hidden="true"
+                  ></span>
+                  {{ option.label }}
+                </button>
+              }
+            </mat-menu>
+            <button
+              mat-icon-button
+              (click)="exportPgn()"
+              matTooltip="Export PGN"
+              aria-label="Export PGN"
+            >
+              <mat-icon>download</mat-icon>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -390,6 +420,11 @@
             <mat-button-toggle value="moves">Moves</mat-button-toggle>
             <mat-button-toggle value="feed">Feed</mat-button-toggle>
           </mat-button-toggle-group>
+          @if (moves().at(-1); as last) {
+            <span class="move-count"
+              >{{ last.moveNumber }} {{ last.moveNumber === 1 ? 'move' : 'moves' }}</span
+            >
+          }
         </mat-card-header>
         <mat-card-content>
           @if (recordView() === 'moves') {
@@ -399,6 +434,10 @@
               [moves]="moves()"
               [currentIndex]="currentMoveIndex()"
               [compact]="false"
+              [history]="history()"
+              [messages]="messageIndices()"
+              [hovered]="hovered()"
+              (preview)="hovered.set($event)"
               (moveSelected)="goToMove($event)"
             />
           } @else {
@@ -408,6 +447,9 @@
                   type="button"
                   class="timeline-event"
                   [class.clickable]="event.moveIndex !== null"
+                  [class.linked]="event.moveIndex !== null && event.moveIndex === hovered()"
+                  (pointerenter)="hovered.set(event.moveIndex)"
+                  (pointerleave)="hovered.set(null)"
                   [class.move-event]="event.tone === 'move'"
                   [class.warning-event]="event.tone === 'warning'"
                   [class.success-event]="event.tone === 'success'"
@@ -452,10 +494,12 @@
             </div>
           }
           <app-evaluation-history
-            [moves]="moves()"
+            [history]="history()"
+            [hovered]="hovered()"
+            (preview)="hovered.set($event)"
             [selected]="currentMoveIndex()"
-            [game]="g"
             (selectMove)="goToMove($event)"
+            (swingSelected)="showSwing($event)"
           />
         </mat-card-content>
       </mat-card>
@@ -472,8 +516,22 @@
         [chatMode]="displayedChatMode()"
         [banterLevel]="displayedBanterLevel()"
         [moveIndexByPly]="chatMoveIndexByPly()"
+        [hovered]="hovered()"
+        (preview)="hovered.set($event)"
+        (latest)="returnToLive()"
         (moveSelected)="showChatMove($event)"
-      />
+      >
+        @if (showingImpact()) {
+          <app-move-impact
+            [point]="selectedPoint()"
+            [history]="history()"
+            [move]="moves()[currentMoveIndex()]"
+            [squares]="lastMove()"
+            [dismissible]="!reviewing()"
+            (dismiss)="inspectedSwing.set(null)"
+          />
+        }
+      </app-chat-panel>
     </div>
   </div>
 

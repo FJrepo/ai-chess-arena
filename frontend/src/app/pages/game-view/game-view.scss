@@ -79,6 +79,11 @@
   }
   &.reviewing {
     color: var(--app-accent-info);
+    [role='status'] {
+      padding: var(--app-space-1) var(--app-space-2);
+      background: var(--app-info-fill);
+      border-radius: var(--app-space-1);
+    }
   }
   .live-clock {
     color: var(--mat-sys-on-surface);
@@ -92,8 +97,8 @@
   gap: var(--app-space-1);
   padding: var(--app-space-1) var(--app-space-2);
   border-radius: var(--app-space-2);
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   font: var(--mat-sys-label-large);
   mat-icon {
     font-size: var(--app-space-4);
@@ -109,7 +114,7 @@
   background: var(--app-info-fill);
   color: var(--app-accent-info);
 }
-// Board size (incl. the rank-label column; the board is square) follows the viewport height so
+// Board size (including coordinates) follows the viewport height so
 // the capture bars, board and controls fit one screen, and is capped by the width the side columns
 // leave.
 .game-layout {
@@ -128,7 +133,7 @@
   );
   --board-chrome-v: calc(var(--board-chrome-above) + var(--board-chrome-below));
   --board-max: 680px;
-  // Moves | Feed column minimum: two full notation cells (see the move list's --move-cell-min).
+  // Reserve room for the move number, both sides and the evaluation.
   --record-col-min: var(--app-game-record-min-width);
   --chat-col-min: var(--app-game-chat-min-width);
   // Width needed next to the board: both side columns at their minimum, the evaluation bar and its
@@ -190,7 +195,11 @@
   height: 100%;
 
   mat-card-header {
-    padding-bottom: var(--app-space-2);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: var(--app-space-1) var(--app-space-3);
+    border-bottom: 1px solid var(--app-divider);
   }
 
   mat-card-content {
@@ -202,16 +211,25 @@
   }
 
   app-move-list {
+    margin-inline: calc(-1 * var(--app-space-2));
     flex: 1 1 auto;
   }
 }
 
-// The selected view gets the primary fill and Material's check, so it does not rely on a tint.
+// Keep the Material keyboard group and check while aligning its active rule with navigation.
 .record-toggle {
   --mat-button-toggle-height: var(--app-segmented-height);
-  --mat-button-toggle-selected-state-background-color: var(--app-segmented-selected-bg);
-  --mat-button-toggle-selected-state-text-color: var(--app-segmented-selected-text);
-  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--app-segmented-selected-text);
+  --mat-button-toggle-shape: 0;
+  --mat-button-toggle-divider-color: transparent;
+  --mat-button-toggle-selected-state-background-color: transparent;
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-surface);
+  --mat-button-toggle-label-text-size: var(--mat-sys-title-medium-size);
+  --mat-button-toggle-label-text-font: var(--app-font-heading);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--mat-sys-primary);
+  .mat-button-toggle-checked {
+    box-shadow: inset 0 calc(-1 * var(--app-rule-width)) var(--mat-sys-primary);
+    --mat-button-toggle-label-text-weight: 750;
+  }
 }
 
 // The list fades at its edges so a cut-off entry reads as "scroll for more"; the padding keeps
@@ -515,7 +533,7 @@ app-advantage-bar {
   contain: inline-size;
   flex-wrap: wrap;
   align-items: center;
-  --mat-icon-button-state-layer-size: var(--app-board-control-size);
+  --mat-icon-button-state-layer-size: var(--app-game-control-size);
   --mat-icon-button-touch-target-display: none;
   justify-content: center;
   gap: 0;
@@ -627,4 +645,71 @@ app-advantage-bar {
   .chat-column {
     display: none;
   }
+}
+
+.series-standing,
+.shown-move {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.series-standing {
+  max-width: 18vw;
+  border-left: 1px solid var(--app-divider);
+  padding-left: var(--app-space-3);
+  color: var(--mat-sys-on-surface-variant);
+}
+.state.live {
+  color: var(--mat-sys-primary);
+  background: var(--app-success-fill);
+}
+.side-label,
+.move-count {
+  font-size: var(--app-text-secondary-size);
+  color: var(--mat-sys-on-surface-variant);
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-1);
+}
+.move-count {
+  margin-left: auto;
+}
+.timer-value {
+  font-size: var(--mat-sys-title-medium-size);
+}
+.board-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.shown-move {
+  font-size: var(--app-text-secondary-size);
+}
+.transport,
+.board-tools {
+  display: flex;
+}
+.board-tools {
+  justify-self: end;
+}
+.transport {
+  border: 1px solid var(--app-divider);
+  border-radius: var(--app-space-2);
+  background: var(--app-card-bg);
+}
+.playback {
+  color: var(--mat-sys-primary);
+  background: var(--app-table-zebra);
+}
+.practice-trigger {
+  justify-self: start;
+  width: 100%;
+  max-width: max-content;
+  min-width: 0;
+  height: var(--app-game-control-size);
+  padding-inline: var(--app-space-1);
+  white-space: normal;
+  line-height: 1.15;
+}
+.timeline-event.linked {
+  background: var(--app-info-fill);
 }

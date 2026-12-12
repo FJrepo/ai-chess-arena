@@ -142,9 +142,9 @@ $warning: mat.$orange-palette;
   gap: 10px;
 
   &[data-tone='live'] {
-    border: var(--app-rule-width) solid var(--mat-sys-primary);
+    border-top: var(--app-space-1) solid var(--mat-sys-primary);
     app-chessboard {
-      width: var(--app-preview-size);
+      width: min(100%, var(--app-preview-size));
       justify-self: center;
     }
   }
@@ -191,8 +191,10 @@ $warning: mat.$orange-palette;
 
   .preview {
     display: flex;
+    flex-direction: column;
+    text-align: center;
     align-items: center;
-    gap: var(--app-space-4);
+    gap: var(--app-space-1);
     span {
       font-size: var(--app-text-secondary-size);
       color: var(--mat-sys-on-surface-variant);
@@ -495,6 +497,68 @@ $warning: mat.$orange-palette;
   }
 
   .secondary-action {
+    margin-left: 0;
+  }
+}
+
+.final-round {
+  flex-grow: 1.2;
+  max-width: var(--app-final-width);
+}
+.trace-player {
+  cursor: pointer;
+  background: none;
+  text-align: left;
+  border: none;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+}
+.trace-player:hover,
+.trace-player:focus-visible {
+  text-decoration: underline;
+}
+.player.on-path {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+.connector.traced {
+  stroke: var(--mat-sys-primary);
+  stroke-width: 3;
+}
+.match-card.traced {
+  border-color: var(--mat-sys-primary);
+  box-shadow: 0 0 0 1px var(--mat-sys-primary);
+}
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--app-divider);
+  min-height: var(--app-board-control-size);
+  font-size: var(--app-text-secondary-size);
+  color: var(--mat-sys-on-surface-variant);
+}
+.progress button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 60%;
+  height: auto;
+  min-height: var(--app-board-control-size);
+}
+.match-card:has(.preview) {
+  gap: var(--app-space-2);
+  .player {
+    font-size: var(--mat-sys-title-medium-size);
+    font-weight: 600;
+    padding-block: 0;
+    min-height: var(--app-row-height);
+  }
+  .player-score {
+    font-size: var(--mat-sys-title-large-size);
+  }
+  .secondary-action {
+    order: -1;
     margin-left: 0;
   }
 }

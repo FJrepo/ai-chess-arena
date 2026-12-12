@@ -2581,6 +2581,33 @@ describe('GameView', () => {
     component.ngOnDestroy();
   });
 
+  it('keeps autoplay on the selected position across a new live move and stops on return to live', () => {
+    const { component, gameLoad, messages } = createSpectator();
+    component.ngOnInit();
+    vi.useFakeTimers();
+    try {
+      const e4 = storedMove(1, 'WHITE', 'e4', AFTER_E4);
+      const e5 = storedMove(1, 'BLACK', 'e5', AFTER_E5);
+      gameLoad.next(gameWith({ liveRevision: 1, currentFen: AFTER_E4, moves: [e4] }));
+      component.togglePlayback();
+      messages.next(
+        revision(
+          2,
+          { type: 'committedMove', gameId: 'g-1', move: e5, pgn: '1. e4 e5' },
+          gameState(),
+        ),
+      );
+      expect(component.currentMoveIndex()).toBe(-1);
+      vi.advanceTimersByTime(1200);
+      expect(component.currentFen()).toBe(AFTER_E4);
+      component.returnToLive();
+      expect(component.playing()).toBe(false);
+      expect(component.currentFen()).toBe(AFTER_E5);
+    } finally {
+      component.ngOnDestroy();
+      vi.useRealTimers();
+    }
+  });
   it('keeps the position selected while a snapshot is in flight and resumes following when at latest', () => {
     const { component, gameLoad, messages } = createSpectator();
     const first = storedMove(1, 'WHITE', 'e4', AFTER_E4);
@@ -3305,7 +3332,7 @@ describe('GameView piece images', () => {
       const trigger: HTMLButtonElement = fixture.nativeElement.querySelector(
         '[aria-label="Board colours"]',
       );
-      expect(trigger.textContent).toContain('Board');
+      expect(trigger.title).toBe('Board colours');
       expect(trigger.querySelector('mat-icon')?.textContent).toBe('palette');
       for (const [value, label] of [
         ['blue-grey', 'Blue-grey'],
@@ -4100,6 +4127,176 @@ describe('GameView columns: Moves | Feed box, board, chat', () => {
     fixture.destroy();
   });
 
+  it('plays from the start at the edge, stops on navigation, and releases playback on destroy', () => {
+    const fixture = renderGame();
+    const game = fixture.componentInstance;
+    const play: HTMLButtonElement = fixture.nativeElement.querySelector('.playback');
+    vi.useFakeTimers();
+    try {
+      play.click();
+      expect(game.currentMoveIndex()).toBe(-1);
+      expect(game.playing()).toBe(true);
+      vi.advanceTimersByTime(1200);
+      expect(game.currentMoveIndex()).toBe(0);
+      play.click();
+      vi.advanceTimersByTime(1200);
+      expect(game.currentMoveIndex()).toBe(0);
+      play.click();
+      vi.advanceTimersByTime(1200);
+      expect(game.currentMoveIndex()).toBe(1);
+      expect(game.playing()).toBe(false);
+      play.click();
+      game.goToMove(0);
+      expect(game.playing()).toBe(false);
+      play.click();
+      fixture.destroy();
+      vi.advanceTimersByTime(2400);
+      expect(game.playing()).toBe(false);
+      expect(game.currentMoveIndex()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('links chart, chat and scoresheet and explains a swing from the preceding canonical move', () => {
+    const fixture = renderGame({
+      moves: [
+        { ...storedMove(1, 'WHITE', 'e4', AFTER_E4), evaluationCp: 21, isCanonical: true },
+        {
+          ...storedMove(1, 'WHITE', 'd4', START_FEN),
+          id: 'old',
+          evaluationCp: -2000,
+          isCanonical: false,
+        },
+        { ...storedMove(1, 'BLACK', 'e5', AFTER_E5), evaluationCp: 98 },
+        { ...storedMove(2, 'WHITE', 'Nf3', AFTER_E5), evaluationCp: 21 },
+      ],
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    const game = fixture.componentInstance;
+    expect(game.history().points[1].delta).toBeNull();
+    expect(game.history().largest).toBe(2);
+    expect(el.querySelectorAll('.chat-mark')).toHaveLength(1);
+    expect(el.querySelector('.move[data-ply="0"] .chat-mark')).not.toBeNull();
+    const first = el.querySelector('.move[data-ply="0"]')!;
+    first.dispatchEvent(new Event('pointerenter'));
+    fixture.detectChanges();
+    expect(el.querySelector('.chat-message.linked')).not.toBeNull();
+    expect(el.querySelector('.plot .hint')?.textContent).toContain('+0.21');
+    expect(game.currentMoveIndex()).toBe(3);
+    first.dispatchEvent(new Event('pointerleave'));
+    el.querySelector<HTMLButtonElement>('.swing')!.click();
+    fixture.detectChanges();
+    expect(game.currentMoveIndex()).toBe(2);
+    expect(el.querySelector('app-move-impact')?.textContent).toContain(
+      '77 centipawns toward White',
+    );
+    expect(el.querySelector('app-move-impact h3')?.textContent).toContain('e7 → e5');
+    expect(el.querySelector('app-move-impact .num')?.textContent.replace(/\s+/g, ' ')).toContain(
+      '+0.21 → +0.98',
+    );
+    game.goFirst();
+    fixture.detectChanges();
+    expect(el.querySelector('app-move-impact')?.textContent).toContain('Starting position');
+    el.querySelector<HTMLButtonElement>('button.later')!.click();
+    fixture.detectChanges();
+    expect(game.reviewing()).toBe(false);
+    fixture.destroy();
+  });
+
+  it('hides the entering series score when a live result arrives', () => {
+    const fixture = renderGame({ status: 'IN_PROGRESS' });
+    const game = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    game.seriesStanding.set('Alpha leads the series 1–0');
+    fixture.detectChanges();
+    expect(el.querySelector('.series-standing')?.textContent).toContain('1–0');
+    game.handleWsMessage({
+      type: 'gameStatus',
+      gameId: 'g-1',
+      statusRevision: 1,
+      status: 'COMPLETED',
+      result: 'WHITE_WINS',
+      resultReason: 'CHECKMATE',
+      uncertainRequest: false,
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.series-standing')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('never attributes chat, highlights or a swing to a missing canonical predecessor', () => {
+    const fixture = renderGame({
+      moves: [
+        { ...storedMove(1, 'WHITE', 'e4', AFTER_E4), isCanonical: false, evaluationCp: 30 },
+        { ...storedMove(1, 'BLACK', 'e5', AFTER_E5), evaluationCp: -70 },
+      ],
+    });
+    const game = fixture.componentInstance;
+    expect(game.lastMove()).toBeNull();
+    expect(game.history().largest).toBeNull();
+    expect(fixture.nativeElement.querySelector('.msg-move')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.msg-body').textContent).toContain('Good luck');
+    fixture.destroy();
+  });
+
+  it('stops playback when opening Play from here on a finished game', () => {
+    const fixture = renderGame({
+      status: 'COMPLETED',
+      result: 'WHITE_WINS',
+      resultReason: 'CHECKMATE',
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    const game = fixture.componentInstance;
+    expect(el.querySelector('.practice-trigger')).toBeNull();
+    game.togglePlayback();
+    fixture.detectChanges();
+    const practice = el.querySelector<HTMLButtonElement>('.practice-trigger')!;
+    expect(el.querySelector('.shown-move')).toBeNull();
+    practice.click();
+    fixture.detectChanges();
+    expect(game.playing()).toBe(false);
+    expect(game.practicePly()).toBe(0);
+    fixture.destroy();
+  });
+
+  it('explains the latest move without switching off live follow', () => {
+    const fixture = renderGame({
+      status: 'IN_PROGRESS',
+      moves: [
+        { ...storedMove(1, 'WHITE', 'e4', AFTER_E4), evaluationCp: 70 },
+        { ...storedMove(1, 'BLACK', 'e5', AFTER_E5), evaluationCp: -20 },
+      ],
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.swing')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reviewing()).toBe(false);
+    expect(el.querySelector('app-move-impact')?.textContent).toContain(
+      '90 centipawns toward Black',
+    );
+    el.querySelector<HTMLButtonElement>('app-move-impact button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-move-impact')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('omits the swing and row evaluations when the game has no scores', () => {
+    const fixture = renderGame();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.swing,.row-eval,.plot')).toBeNull();
+    const component = fixture.componentInstance;
+    component.moves.set([
+      { ...storedMove(1, 'WHITE', 'e4', AFTER_E4), evaluationCp: 80 },
+      { ...storedMove(2, 'WHITE', 'Nf3', AFTER_E5), evaluationCp: -200 },
+      { ...storedMove(2, 'BLACK', 'Nc6', AFTER_E5), evaluationMate: 2 },
+    ]);
+    fixture.detectChanges();
+    expect(el.querySelector('.swing')).toBeNull();
+    expect(el.querySelector('.row-eval')).not.toBeNull();
+    fixture.destroy();
+  });
+
   it('breaks the evaluation chart at missing samples and selects real positions with the slider', () => {
     const fixture = renderGame({
       moves: [
@@ -4153,7 +4350,7 @@ describe('GameView columns: Moves | Feed box, board, chat', () => {
     const host = element.querySelector<HTMLElement>('app-chessboard')!;
     const squares = host.querySelectorAll<HTMLElement>('.square');
     expect(squares).toHaveLength(64);
-    // Only the squares count: the host also holds the file-label row below the last rank.
+    // Only the squares count, even if the host extends below the last rank.
     let ranksTop = 130;
     vi.spyOn(host, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, ranksTop, 500, 524),
@@ -4188,7 +4385,7 @@ describe('GameView columns: Moves | Feed box, board, chat', () => {
       // The first rank lands just below the toolbar.
       expect(host.style.scrollMarginTop).toBe('76px');
 
-      // Board above the window: the 24 px file-label row below the last rank shows under the
+      // Board above the window: a 24 px strip below the last rank shows under the
       // toolbar. Counting it, 270 of 524 px (over half) would look visible; the squares alone show
       // 246 of 500 px, under half, so the board is revealed.
       scrollIntoView.mockClear();
