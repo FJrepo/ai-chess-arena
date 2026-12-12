@@ -1,3 +1,8 @@
+@if (!compact && movePairs().length) {
+  <div class="move-heading num" aria-hidden="true">
+    <span>#</span><span>White</span><span>Black</span>
+  </div>
+}
 <div
   class="move-list-scroll num"
   #scrollContainer
@@ -6,7 +11,7 @@
   (focusout)="onFocusOut($event)"
   (scroll)="onScroll()"
 >
-  @for (pair of movePairs(); track pair.number) {
+  @for (pair of movePairs(); track $index) {
     <div class="move-row">
       <span class="move-number">{{ pair.number }}.</span>
       @if (pair.white) {

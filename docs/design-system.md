@@ -111,6 +111,10 @@ conditions, actions and connection state handling determine which banner appears
 A spend-check notice keeps the **Paused for a spend check** heading, full reason, OpenRouter
 activity hint and single primary **Spend checked, resume** action together.
 
+**Game and replay.** Player rows follow the board orientation. Pair the historical position with a visible review label in the information colour. Leave the live clock in the header during review. Keep board navigation stationary as play and review alternate. Use the same White-oriented scale as the evaluation bar for history, with gaps for missing samples.
+
+**Bracket.** Show compact scores and a review action for decided single games. Keep explanations on ties, byes, series outcomes and exceptions. Use a board preview only for a live final. Mark the selected tournament view with a rule and expose its pressed state.
+
 **Live games lamp.** While games run, show the live lamp with the **Live games** label and
 running count. Animate the glow only when reduced motion is disabled. Use a steady warning marker for paused games.
 

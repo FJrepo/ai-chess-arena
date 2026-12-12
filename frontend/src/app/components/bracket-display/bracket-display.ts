@@ -17,6 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Game, RunCapacity } from '../../models/tournament.model';
 import { ProviderLogoComponent } from '../provider-logo/provider-logo';
+import { ChessboardComponent } from '../chessboard/chessboard';
 import { QueuedResume } from '../queued-resume/queued-resume';
 import { compareInstants } from '../../utils/instant';
 import { gameStatusLabel } from '../../utils/status-labels';
@@ -109,13 +110,24 @@ function gameWinner(game: Game): Participant | null {
   }
 }
 
+export function isByeGame(game: Game): boolean {
+  return isFinished(game) && (isEmptySide(whiteOf(game)) || isEmptySide(blackOf(game)));
+}
+
 function isFinished(game: Game): boolean {
   return game.status === 'COMPLETED' || game.status === 'FORFEIT';
 }
 
 @Component({
   selector: 'app-bracket-display',
-  imports: [MatCardModule, MatButtonModule, MatIconModule, ProviderLogoComponent, QueuedResume],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    ProviderLogoComponent,
+    QueuedResume,
+    ChessboardComponent,
+  ],
   templateUrl: './bracket-display.html',
   styleUrl: './bracket-display.scss',
 })
@@ -443,8 +455,7 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
       (game) => !!game.advancedPlayerName || !!game.advancedParticipantId,
     );
     const isComplete = !activeGame && isFinished(lastGame);
-    const hasBye =
-      isFinished(firstGame) && (isEmptySide(whiteOf(firstGame)) || isEmptySide(blackOf(firstGame)));
+    const hasBye = isByeGame(firstGame);
 
     const card: SeriesCard = {
       id: firstGame.seriesId || firstGame.id,

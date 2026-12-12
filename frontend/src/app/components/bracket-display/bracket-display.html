@@ -15,7 +15,9 @@
       <div class="bracket">
         @for (round of rounds(); track round.name) {
           <div class="round">
-            <h3 class="round-title">{{ round.name }}</h3>
+            <h3 class="round-title">
+              {{ round.name }} <span>Best of {{ round.games[0].bestOf }}</span>
+            </h3>
             <div class="round-matches">
               @for (series of round.games; track series.id) {
                 @let tone = series.stateTone;
@@ -34,13 +36,20 @@
                   (tone === 'ready' && series.currentGame.seriesGameNumber > 1) ||
                   (tone === 'complete' && series.whiteWins === series.blackWins) ||
                   (series.isComplete && series.roundName === 'Final');
+                @let compact =
+                  tone === 'complete' &&
+                  !showDetail &&
+                  series.bestOf === 1 &&
+                  series.currentGame.seriesGameNumber === 1 &&
+                  !series.currentGame.openingName;
                 <mat-card
+                  [class.compact]="compact"
                   #matchCard
                   class="match-card"
                   [attr.data-game-id]="series.id"
                   [attr.data-tone]="tone"
                 >
-                  <div class="card-header">
+                  <div class="card-header" [class.cdk-visually-hidden]="compact">
                     <span class="state-pill" [attr.data-tone]="tone">
                       @if (tone === 'complete') {
                         <mat-icon class="pill-icon" aria-hidden="true">check</mat-icon>
@@ -78,7 +87,7 @@
                       }
                       <span class="player-name">{{ series.whitePlayerName || 'TBD' }}</span>
                       @if (showScore) {
-                        <span class="player-score">{{ series.whiteWins }}</span>
+                        <span class="player-score num">{{ series.whiteWins }}</span>
                       }
                     </div>
                     <div
@@ -92,12 +101,26 @@
                       }
                       <span class="player-name">{{ series.blackPlayerName || 'TBD' }}</span>
                       @if (showScore) {
-                        <span class="player-score">{{ series.blackWins }}</span>
+                        <span class="player-score num">{{ series.blackWins }}</span>
                       }
                     </div>
                   </div>
 
-                  @if (tone === 'pending' || showDetail) {
+                  @if (
+                    tone === 'live' && series.roundName === 'Final' && series.currentGame.currentFen
+                  ) {
+                    <div class="preview">
+                      <app-chessboard
+                        class="mini"
+                        aria-hidden="true"
+                        [fen]="series.currentGame.currentFen"
+                      />
+                      <div>
+                        <p class="series-context">{{ series.detailLabel }}</p>
+                        <span>Position at last refresh</span>
+                      </div>
+                    </div>
+                  } @else if (tone === 'pending' || showDetail) {
                     <p class="series-context">{{ series.detailLabel }}</p>
                   }
                   @if (tone === 'paused' && series.currentGame.statusDetail) {

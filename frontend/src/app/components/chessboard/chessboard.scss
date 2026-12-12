@@ -112,3 +112,12 @@
     cursor: grabbing;
   }
 }
+
+:host(.mini) {
+  --board-label-size: 0px;
+  pointer-events: none;
+  .rank-label,
+  .file-label {
+    visibility: hidden;
+  }
+}

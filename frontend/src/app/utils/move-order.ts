@@ -19,3 +19,7 @@ export function sortMovesInPlayOrder(moves: readonly Move[]): Move[] {
 function colorRank(color: Move['color']): number {
   return color === 'WHITE' ? 0 : 1;
 }
+
+export function moveNotation(move: Move): string {
+  return `${move.moveNumber}${move.color === 'WHITE' ? '. ' : '…'}${move.san}`;
+}

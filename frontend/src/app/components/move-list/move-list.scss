@@ -3,10 +3,10 @@
 // --move-list-max-height) and the list scrolls inside.
 // One grid for all rows (rows are display: contents), so the columns line up and stay compact:
 // move number | White | Black, left-aligned. A notation column is at least --move-cell-min wide
-// (a typical SAN) and grows to the widest move in it, e.g. `exd8=Q+` with a retry badge and ??.
+// (a typical SAN). Extra annotations can wrap without widening the scoresheet.
 :host {
   --move-number-width: 4ch;
-  --move-cell-min: 9ch;
+  --move-cell-min: 8ch;
 
   display: flex;
   flex-direction: column;
@@ -22,16 +22,35 @@
   overflow-y: auto;
   padding: var(--app-space-3) var(--app-space-1);
   scroll-padding-block: var(--app-space-3);
-  display: grid;
-  grid-template-columns:
-    var(--move-number-width)
-    minmax(var(--move-cell-min), max-content)
-    minmax(var(--move-cell-min), max-content);
-  justify-content: start;
-  column-gap: var(--app-space-1);
   row-gap: var(--app-space-half);
   align-content: start;
   align-items: center;
+}
+
+.move-heading {
+  background: var(--mat-sys-surface-container);
+  padding: var(--app-space-1);
+  color: var(--mat-sys-on-surface-variant);
+  span {
+    padding-left: var(--app-space-2);
+    font: var(--mat-sys-label-medium);
+    font-size: var(--app-text-secondary-size);
+  }
+  span:first-child {
+    text-align: right;
+    padding-right: var(--app-space-1);
+  }
+}
+
+.move-list-scroll,
+.move-heading {
+  display: grid;
+  grid-template-columns:
+    var(--move-number-width)
+    minmax(var(--move-cell-min), 1fr)
+    minmax(var(--move-cell-min), 1fr);
+  justify-content: start;
+  column-gap: var(--app-space-1);
 }
 
 .move-row {
@@ -73,7 +92,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   min-width: 0;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 
   &:hover {
     background-color: var(--app-row-hover);
@@ -168,4 +187,13 @@
   font-size: 0.65rem;
   margin-left: 0.3rem;
   font-weight: normal;
+}
+
+.move-row:nth-child(even) .move:not(.active, :hover) {
+  background: var(--app-table-zebra);
+}
+:host-context(.reviewing) .move.active {
+  background: var(--app-info-fill);
+  color: var(--app-accent-info);
+  box-shadow: inset var(--app-rule-width) 0 var(--app-accent-info);
 }

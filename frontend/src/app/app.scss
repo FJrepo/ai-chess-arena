@@ -1,11 +1,11 @@
 .app-toolbar {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
+  grid-template-columns: auto 1fr auto;
   column-gap: var(--app-space-4);
   position: sticky;
   top: 0;
   z-index: 100;
-  height: 72px;
+  height: var(--app-toolbar-height);
   backdrop-filter: blur(8px);
   background: var(--mat-sys-surface);
 }
@@ -22,8 +22,8 @@
 
 // The mark follows the app theme (light/dark), not the system colour scheme.
 .brand-logo {
-  width: 38px;
-  height: 44px;
+  width: 30px;
+  height: var(--app-row-height);
   flex: none;
 }
 
@@ -54,44 +54,61 @@
 .toolbar-actions {
   display: flex;
   align-items: center;
-  justify-self: end;
+  justify-self: start;
   gap: var(--app-space-half);
 }
 
+nav.toolbar-actions {
+  height: 100%;
+}
 .toolbar-link {
-  --mat-button-text-with-icon-horizontal-padding: var(--app-space-3);
-  border-radius: 999px;
+  border-radius: 0;
+  height: 100%;
+  color: var(--mat-sys-on-surface-variant);
+  padding-inline: var(--app-space-3);
+  &.current {
+    color: var(--mat-sys-primary);
+    box-shadow: inset 0 calc(-1 * var(--app-rule-width)) var(--mat-sys-primary);
+  }
 }
-
 .toolbar-cta {
-  --mat-button-outlined-horizontal-padding: var(--app-space-4);
-  border-radius: 999px;
+  border-radius: var(--app-space-2);
 }
-
-@media (max-width: 110rem) {
+@media (max-width: 90rem) {
+  .toolbar-actions .toolbar-link {
+    padding-inline: var(--app-space-2);
+    min-width: 0;
+  }
   .app-toolbar {
     column-gap: var(--app-space-2);
   }
-
-  .toolbar-actions {
-    gap: var(--app-space-1);
-
-    :is(.toolbar-link, .toolbar-cta) {
-      min-inline-size: auto;
-      padding-inline: var(--app-space-1);
-      font-size: var(--app-text-secondary-size);
-
-      > mat-icon {
-        display: none;
-      }
-    }
-
-    .toolbar-cta {
-      padding-inline: var(--app-space-2);
-    }
+  .toolbar-cta mat-icon {
+    display: none;
   }
 }
-
+@media (max-width: 75rem) {
+  .app-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    justify-content: space-between;
+  }
+  nav.toolbar-actions {
+    height: var(--app-board-control-size);
+    order: 3;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+  }
+}
+:host:has(.focus-board) .app-toolbar {
+  display: none;
+}
+.app-content:has(app-game-view) {
+  padding-top: var(--app-space-1);
+}
+.app-content:has(app-tournament-bracket) {
+  padding-top: var(--app-space-3);
+}
 .app-content {
   padding: 20px 24px 28px;
   max-width: 1720px;

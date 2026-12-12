@@ -12,10 +12,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
@@ -26,8 +24,8 @@ import { CurrencyPipe } from '@angular/common';
 import { ApiService } from '../../services/api.service';
 import { BracketDrawMode, Tournament, Game } from '../../models/tournament.model';
 import { TournamentCostSummary } from '../../models/analytics.model';
-import { BracketDisplay } from '../../components/bracket-display/bracket-display';
-import { tournamentStatusLabel } from '../../utils/status-labels';
+import { BracketDisplay, isByeGame } from '../../components/bracket-display/bracket-display';
+import { gameStatusLabel, tournamentStatusLabel } from '../../utils/status-labels';
 import { downloadBlob } from '../../utils/download';
 import { canonicalBudget, isBudgetDecimal } from '../../utils/tournament-budget';
 
@@ -39,10 +37,8 @@ import { canonicalBudget, isBudgetDecimal } from '../../utils/tournament-budget'
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatCardModule,
     MatButtonModule,
     MatIconModule,
-    MatExpansionModule,
     MatMenuModule,
     CurrencyPipe,
     BracketDisplay,
@@ -55,6 +51,14 @@ export class TournamentBracket implements OnInit, OnDestroy {
   costSummary = signal<TournamentCostSummary | null>(null);
   costSummaryLoading = signal(false);
   costSummaryError = signal<string | null>(null);
+  readonly views = ['Bracket', 'Games', 'Participants', 'Spending', 'Settings'] as const;
+  readonly view = signal<(typeof this.views)[number]>('Bracket');
+  readonly gameLabel = gameStatusLabel;
+  readonly isByeGame = isByeGame;
+  readonly budgetPercent = computed(() => {
+    const cap = this.tournament()?.budgetUsd;
+    return cap && cap > 0 ? Math.min(100, (this.runSpend() / cap) * 100) : null;
+  });
   tournamentId = '';
   generating = signal(false);
   cancelling = signal(false);
@@ -211,7 +215,10 @@ export class TournamentBracket implements OnInit, OnDestroy {
     this.costSummaryError.set(null);
     this.api.getTournamentCostSummary(this.tournamentId).subscribe({
       next: (summary) => this.costSummary.set(summary),
-      error: () => this.costSummaryError.set('Failed to load spend summary.'),
+      error: () => {
+        this.costSummaryLoading.set(false);
+        this.costSummaryError.set('Failed to load spend summary.');
+      },
       complete: () => this.costSummaryLoading.set(false),
     });
   }

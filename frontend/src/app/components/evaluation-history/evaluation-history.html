@@ -1,0 +1,36 @@
+@if (hasScores()) {
+  <div class="caption">
+    <strong>Evaluation · White</strong>
+    <span class="num">{{ current()?.score ?? '–' }}</span>
+  </div>
+  <div class="plot">
+    <svg
+      aria-hidden="true"
+      [attr.viewBox]="'0 0 ' + moves().length + ' 100'"
+      preserveAspectRatio="none"
+    >
+      <path class="zero" [attr.d]="'M0 50H' + moves().length" />
+      <path class="series" [attr.d]="path()" />
+      <path class="cursor" [attr.d]="'M' + (selected() + 1) + ' 0V100'" />
+    </svg>
+    <input
+      #scrubber
+      type="range"
+      min="-1"
+      [max]="moves().length - 1"
+      [value]="selected()"
+      aria-label="Review position on evaluation chart"
+      [attr.aria-valuetext]="
+        current()
+          ? current()!.label + ', ' + (current()!.y === null ? 'unrated' : current()!.score)
+          : 'Starting position'
+      "
+      (input)="selectMove.emit(scrubber.valueAsNumber)"
+    />
+  </div>
+  <div class="caption">
+    <span>Start</span
+    ><span class="num">{{ selected() < moves().length - 1 ? current()?.label : null }}</span
+    ><span class="num">{{ points().at(-1)?.label }}</span>
+  </div>
+}

@@ -80,6 +80,7 @@ export class GameInfoBar {
   get game(): Game {
     return this.currentGame;
   }
+  @Input() showDetails = true;
   @Input() retryInfo: string | null = null;
   /** Saving a raised output-token limit is in progress. */
   @Input() saving = false;

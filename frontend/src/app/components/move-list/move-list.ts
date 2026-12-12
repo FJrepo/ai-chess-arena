@@ -57,15 +57,24 @@ export class MoveListComponent implements AfterViewInit, AfterViewChecked, OnCha
     const moves = this._moves();
     const pairs: MovePair[] = [];
 
-    for (let i = 0; i < moves.length; i += 2) {
-      pairs.push({
-        number: moves[i].moveNumber,
-        white: moves[i] || null,
-        black: moves[i + 1] || null,
-        whiteIdx: i,
-        blackIdx: i + 1,
-      });
+    // Legacy duplicate rows and partial histories must stay in the correct side's column.
+    for (const [index, move] of moves.entries()) {
+      const previous = pairs.at(-1);
+      if (move.color === 'BLACK' && previous?.number === move.moveNumber && !previous.black) {
+        previous.black = move;
+        previous.blackIdx = index;
+      } else {
+        const white = move.color === 'WHITE';
+        pairs.push({
+          number: move.moveNumber,
+          white: white ? move : null,
+          black: white ? null : move,
+          whiteIdx: white ? index : -1,
+          blackIdx: white ? -1 : index,
+        });
+      }
     }
+
     return pairs;
   });
 

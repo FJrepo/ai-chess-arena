@@ -3396,8 +3396,8 @@ describe('GameView piece images', () => {
     component.goLast();
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    const whiteCaptures = element.querySelectorAll('.capture-strip.top img.captured-piece');
-    const blackCaptures = element.querySelectorAll('.capture-strip.bottom img.captured-piece');
+    const whiteCaptures = element.querySelectorAll('.capture-strip.white img.captured-piece');
+    const blackCaptures = element.querySelectorAll('.capture-strip.black img.captured-piece');
 
     expect(whiteCaptures).toHaveLength(2);
     expect(whiteCaptures[0].getAttribute('src')).toBe('pieces/cburnett/bQ.svg');
@@ -3974,7 +3974,7 @@ describe('GameView columns: Moves | Feed box, board, chat', () => {
     const element: HTMLElement = fixture.nativeElement;
     try {
       const pieces = Array.from(
-        element.querySelectorAll<HTMLImageElement>('.capture-strip.top .captured-piece'),
+        element.querySelectorAll<HTMLImageElement>('.capture-strip.white .captured-piece'),
       );
       expect(pieces.map((piece) => piece.getAttribute('alt'))).toEqual([
         'black knight',
@@ -4031,12 +4031,106 @@ describe('GameView columns: Moves | Feed box, board, chat', () => {
     }
   });
 
+  it('separates the replay turn from live play, then returns to the newest position', () => {
+    const fixture = renderGame({
+      status: 'IN_PROGRESS',
+      activeColor: 'WHITE',
+      whiteControlType: 'HUMAN',
+    });
+    const component = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    const key = (key: string) =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    expect(element.querySelector('.bottom.white .move-timer')?.textContent).toContain('Your turn');
+    component.pendingPromotion.set({ from: 'a7', to: 'a8' });
+    key('ArrowLeft');
+    fixture.detectChanges();
+    expect(component.pendingPromotion()).toBeNull();
+    expect(component.boardInteractiveColor()).toBeNull();
+    expect(element.querySelector('.human-move-card')).toBeNull();
+    expect(element.querySelector('.position-status')?.textContent).toContain('Reviewing 1. e4');
+    expect(element.querySelector('.top.black .move-timer')?.textContent).toContain('To move');
+    expect(element.querySelector('.live-clock')?.textContent).toContain('Your turn');
+    expect(element.querySelector('.msg-move')?.textContent).toContain('1. e4');
+    component.flipBoard();
+    component.moves.update((list) => [
+      ...list,
+      storedMove(
+        2,
+        'WHITE',
+        'Nf3',
+        'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+      ),
+    ]);
+    component.chatMessages.update((list) => [
+      ...list,
+      { ...list[0], id: 'c2', moveNumber: 2, message: 'New move' },
+    ]);
+    fixture.detectChanges();
+    expect(component.currentFen()).toBe(AFTER_E4);
+    expect(element.querySelector('.bottom.black .move-timer')).not.toBeNull();
+    expect(element.querySelector('.position-status')?.textContent).toContain('Live at 2. Nf3');
+    expect(element.querySelector('.chat-meta')?.textContent).toContain('1 later message');
+    expect(element.querySelector('.chat-scroll')?.textContent).not.toContain('New move');
+    element.querySelector<HTMLButtonElement>('.return-live')!.click();
+    fixture.detectChanges();
+    expect(component.currentMoveIndex()).toBe(2);
+    expect(element.querySelector('.chat-scroll')?.textContent).toContain('New move');
+    expect(element.querySelector('.return-live')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('keeps spend recovery visible in focus mode and exits with Escape', () => {
+    const fixture = renderGame({
+      status: 'PAUSED',
+      statusDetail: 'Check pending charge',
+      uncertainRequest: true,
+      uncertainRequestSentAt: '2026-03-06T10:01:00Z',
+    });
+    const element: HTMLElement = fixture.nativeElement;
+    element.querySelector<HTMLButtonElement>('[aria-label="Focus mode"]')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.game-layout.focused')).not.toBeNull();
+    expect(element.querySelector('.spend-checked')?.textContent).toContain('Spend checked, resume');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('.game-layout.focused')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('breaks the evaluation chart at missing samples and selects real positions with the slider', () => {
+    const fixture = renderGame({
+      moves: [
+        { ...storedMove(1, 'WHITE', 'e4', AFTER_E4), evaluationCp: 0 },
+        storedMove(1, 'BLACK', 'e5', AFTER_E5),
+        { ...storedMove(2, 'WHITE', 'Nf3', AFTER_E5), evaluationMate: 2 },
+      ],
+    });
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('path.series')?.getAttribute('d')).toBe('M1 50h0M3 0h0');
+    const slider = element.querySelector<HTMLInputElement>('input[type=range]')!;
+    expect(slider.getAttribute('aria-valuetext')).toContain('M2');
+    slider.value = '1';
+    slider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(slider.getAttribute('aria-valuetext')).toContain('unrated');
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(fixture.componentInstance.currentMoveIndex()).toBe(1);
+    fixture.componentInstance.goFirst();
+    fixture.detectChanges();
+    expect(slider.getAttribute('aria-valuetext')).toBe('Starting position');
+    expect(element.querySelector('.return-live')).toBeNull();
+    fixture.destroy();
+  });
+
   it('shows the position of a chat message from its move number', () => {
     const fixture = renderGame();
     const element: HTMLElement = fixture.nativeElement;
     try {
       const button = element.querySelector<HTMLButtonElement>('.chat-column button.msg-move')!;
-      expect(button.textContent?.trim()).toBe('move 1');
+      expect(button.textContent?.trim()).toBe('1. e4');
       button.click();
       fixture.detectChanges();
       expect(fixture.componentInstance.currentMoveIndex()).toBe(0);

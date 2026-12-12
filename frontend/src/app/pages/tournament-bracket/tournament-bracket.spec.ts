@@ -294,6 +294,112 @@ describe('TournamentBracket', () => {
     expect(element.querySelector('.run-summary')?.textContent).not.toContain('Watch live');
   });
 
+  it('shows the live final snapshot and lets every previous game be reviewed without losing edits', () => {
+    const { fixture, component, current } = runPage('IN_PROGRESS', 'RUNNING');
+    const final = finalGame({
+      status: 'IN_PROGRESS',
+      id: 'second',
+      seriesGameNumber: 2,
+      seriesBestOf: 3,
+      totalCostUsd: 6,
+    });
+    component.tournament.set({ ...current, games: [finalGame({ seriesBestOf: 3 }), final] });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const tab = (label: string) => {
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.sections button'))
+        .find((b) => b.textContent.trim().startsWith(label))!
+        .click();
+      fixture.detectChanges();
+    };
+    expect(el.querySelectorAll('.mini .square')).toHaveLength(64);
+    expect(el.querySelector('.mini .interactive')).toBeNull();
+    expect(component.budgetPercent()).toBe(100);
+    expect(el.querySelector('.secondary-action')?.textContent).toContain('Review Previous');
+    el.querySelector<HTMLButtonElement>('.quick-cost')!.click();
+    fixture.detectChanges();
+    expect(component.view()).toBe('Settings');
+    component.runBudget = '7.50';
+    tab('Games');
+    expect(el.querySelector('.sections')?.textContent).toContain('Unsaved');
+    expect(Array.from(el.querySelectorAll('.game-table a'), (a) => a.getAttribute('href'))).toEqual(
+      ['/games/final-1', '/games/second'],
+    );
+    tab('Settings');
+    expect(component.runBudget).toBe('7.50');
+    tab('Bracket');
+    expect(el.querySelector('.mini')).not.toBeNull();
+  });
+
+  it('shows changed limits before resuming from another view', () => {
+    const { fixture, component, api } = runPage('IN_PROGRESS', 'PAUSED');
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.quick-cost')!.click();
+    fixture.detectChanges();
+    const input = el.querySelector('input')!;
+    input.value = '8';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    el.querySelector<HTMLButtonElement>('.sections button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.start-run')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.review-limits')!.click();
+    fixture.detectChanges();
+    expect(api.runTournament).not.toHaveBeenCalled();
+    expect(component.view()).toBe('Settings');
+    el.querySelector<HTMLButtonElement>('.start-run')!.click();
+    expect(api.runTournament).toHaveBeenCalledExactlyOnceWith('t-1', { budgetUsd: 8 });
+  });
+
+  it('shows byes without a fake review link and keeps a player named BYE reviewable', () => {
+    const { fixture, component, current } = runPage();
+    component.tournament.set({
+      ...current,
+      games: [
+        finalGame({ whitePlayerName: 'BYE' }),
+        finalGame({ id: 'real', whitePlayerName: 'BYE', whiteParticipantId: 'player' }),
+      ],
+    });
+    component.view.set('Games');
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll(
+      '.game-table tbody tr',
+    ) as NodeListOf<HTMLElement>;
+    expect(rows[0].textContent).toContain('Bye');
+    expect(rows[0].querySelector('a')).toBeNull();
+    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/games/real');
+  });
+
+  it('allows retrying a failed spend refresh', () => {
+    const { fixture, component, api } = runPage();
+    vi.spyOn(api, 'getTournamentCostSummary').mockReturnValueOnce(
+      throwError(() => new Error('offline')),
+    );
+    component.view.set('Spending');
+    component.loadCostSummary();
+    fixture.detectChanges();
+    expect(component.costSummaryLoading()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.summary-error').textContent).toContain('Failed');
+    (
+      fixture.nativeElement.querySelector('[aria-label="Refresh spending"]') as HTMLButtonElement
+    ).click();
+    expect(api.getTournamentCostSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('omits the thumbnail outside the final and keeps attention visible', () => {
+    const { fixture, component, current } = runPage('IN_PROGRESS', 'RUNNING');
+    component.tournament.set({
+      ...current,
+      budgetUsd: null,
+      games: [liveGames[0], finalGame({ status: 'PAUSED' })],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.mini')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.budget-meter')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.run-status .attention').textContent).toContain(
+      '1 need attention',
+    );
+  });
+
   it('keeps Review focusable and opens the completed game', () => {
     const game = finalGame();
     const element = render(tournament('COMPLETED', 'White', game));
@@ -549,6 +655,8 @@ describe('TournamentBracket', () => {
 
   it('previews unsaved selections while off and applies them when starting without Save', async () => {
     const { fixture, component, api, current } = runPage();
+    component.view.set('Settings');
+    fixture.detectChanges();
     const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     expect(runBanner(fixture)).toBe('Auto-run off · limit 2 · $5.00 budget');
@@ -740,9 +848,7 @@ describe('TournamentBracket', () => {
 
   it.each(['COMPLETED', 'CANCELLED'] as const)('disables run actions for %s', (status) => {
     const { fixture, component, api } = runPage(status);
-    expect((fixture.nativeElement.querySelector('.start-run') as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(fixture.nativeElement.querySelector('.start-run')).toBeNull();
     component.runTournament();
     component.pauseRun();
     component.saveRunSettings();
@@ -766,6 +872,8 @@ describe('TournamentBracket', () => {
     'preserves malformed 1e and blocks run/resume/save with a message when %s',
     async (status) => {
       const { fixture, component, api } = runPage('IN_PROGRESS', status);
+      component.view.set('Settings');
+      fixture.detectChanges();
       await fixture.whenStable();
       const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
       expect(input.value).toBe('5');
@@ -804,6 +912,8 @@ describe('TournamentBracket', () => {
     'allows deliberately clearing an existing cap after malformed input when %s',
     async (status) => {
       const { fixture, component, api } = runPage('IN_PROGRESS', status);
+      component.view.set('Settings');
+      fixture.detectChanges();
       await fixture.whenStable();
       const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
       input.value = '1e';
@@ -834,6 +944,8 @@ describe('TournamentBracket', () => {
     'preserves malformed budget text across polls when %s (%s)',
     async (status, malformed) => {
       const { fixture, component, api } = runPage('IN_PROGRESS', status);
+      component.view.set('Settings');
+      fixture.detectChanges();
       await fixture.whenStable();
       const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
       input.value = malformed;
@@ -916,10 +1028,9 @@ describe('TournamentBracket', () => {
       '[role="region"][aria-label="Tournament bracket"]',
     );
     expect(bracket?.tabIndex).toBe(0);
-    expect([...bracket!.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual([
-      'Final',
-      'Champion',
-    ]);
+    expect(
+      [...bracket!.querySelectorAll('h3')].map((heading) => heading.textContent.trim()),
+    ).toEqual(['Final Best of 1', 'Champion']);
     expect(bracket?.querySelector('.champion-card')?.textContent).toContain('White');
   });
 

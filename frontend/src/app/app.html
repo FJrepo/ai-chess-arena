@@ -15,8 +15,58 @@
     </svg>
     <span class="toolbar-title">AI Chess Arena</span>
   </a>
-  <app-live-games-switcher />
+  <nav class="toolbar-actions" aria-label="Main">
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/tournaments"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Tournaments</a
+    >
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/practice"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Practice</a
+    >
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/benchmarks"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Benchmarks</a
+    >
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/analytics"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Analytics</a
+    >
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/leaderboard"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >Leaderboard</a
+    >
+    <a
+      mat-button
+      class="toolbar-link"
+      routerLink="/system"
+      routerLinkActive="current"
+      ariaCurrentWhenActive="page"
+      >System</a
+    >
+  </nav>
   <div class="toolbar-actions">
+    <app-live-games-switcher />
     <button
       mat-icon-button
       class="theme-toggle"
@@ -24,25 +74,6 @@
       [attr.aria-label]="darkMode() ? 'Switch to light mode' : 'Switch to dark mode'"
     >
       <mat-icon>{{ darkMode() ? 'light_mode' : 'dark_mode' }}</mat-icon>
-    </button>
-    <button mat-button class="toolbar-link" routerLink="/practice">
-      <mat-icon>sports_esports</mat-icon>
-      <span>Practice</span>
-    </button>
-    <button mat-button class="toolbar-link" routerLink="/benchmarks">
-      <span>Benchmarks</span>
-    </button>
-    <button mat-button class="toolbar-link" routerLink="/analytics">
-      <mat-icon>insights</mat-icon>
-      <span>Analytics</span>
-    </button>
-    <button mat-button class="toolbar-link" routerLink="/leaderboard">
-      <mat-icon>leaderboard</mat-icon>
-      <span>Leaderboard</span>
-    </button>
-    <button mat-button class="toolbar-link" routerLink="/system">
-      <mat-icon>monitor_heart</mat-icon>
-      <span>System</span>
     </button>
     <button mat-stroked-button class="toolbar-cta" routerLink="/tournaments/new">
       <mat-icon>add_circle</mat-icon>

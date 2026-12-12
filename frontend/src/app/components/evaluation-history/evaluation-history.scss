@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  flex: none;
+}
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--app-text-secondary-size);
+  &:first-child {
+    border-top: 1px solid var(--app-divider);
+    padding-top: var(--app-space-2);
+  }
+}
+.plot {
+  position: relative;
+  height: var(--app-history-height);
+  margin-block: var(--app-space-1);
+  background: var(--app-table-zebra);
+}
+svg {
+  position: absolute;
+  width: calc(100% - var(--app-space-4));
+  height: 100%;
+  left: var(--app-space-2);
+  overflow: visible;
+}
+path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-width: var(--app-rule-width);
+}
+.zero {
+  stroke: var(--mat-sys-outline);
+  stroke-dasharray: 4 3;
+}
+.series {
+  stroke: var(--mat-sys-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cursor {
+  stroke: var(--app-accent-info);
+}
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: crosshair;
+  opacity: 0;
+}
+.plot:focus-within {
+  outline: var(--app-rule-width) solid var(--app-accent-info);
+}
