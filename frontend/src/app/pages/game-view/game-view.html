@@ -1,24 +1,4 @@
 @if (game(); as g) {
-  <app-game-info-bar
-    [game]="g"
-    [retryInfo]="retryInfo()"
-    [truncationLimit]="truncationPauseLimit()"
-    [truncationModelMaximum]="truncationModelMaximum()"
-    [truncationEffort]="truncationEffort()"
-    [saving]="savingLimit() || !gameActionsAvailable()"
-    [spendCheckBlocked]="spendCheckBlock()"
-    (raiseLimitAndResume)="saveTruncationFixAndResume($event)"
-    (spendCheckedResume)="resumeAfterSpendCheck($event)"
-  />
-
-  @if (g.status === 'PAUSED' && g.resumeRequestedAt) {
-    <app-queued-resume
-      [capacity]="g.runCapacity"
-      [cancelDisabled]="!gameActionsAvailable()"
-      (cancelRequest)="cancelResumeRequest(g)"
-    />
-  }
-
   <div class="view-actions">
     @if (g.benchmarkRunId) {
       <a mat-stroked-button [routerLink]="['/benchmarks', g.benchmarkRunId]">
@@ -44,15 +24,60 @@
         </button>
       }
     } @else {
-      <button mat-stroked-button (click)="goToTournament()" [disabled]="!g.tournamentId">
+      <button
+        class="crumb"
+        mat-button
+        (click)="goToTournament()"
+        [disabled]="!g.tournamentId"
+        [title]="tournamentName() || 'Back to Tournament'"
+      >
         <mat-icon>arrow_back</mat-icon>
-        Back to Tournament
+        <span>{{ tournamentName() || 'Back to Tournament' }}</span>
       </button>
+      @if (g.bracketRound) {
+        <span class="round-crumb"
+          >{{ g.bracketRound }}
+          @if (g.seriesBestOf > 1) {
+            · Game {{ g.seriesGameNumber }}
+            @if (g.seriesGameNumber <= g.seriesBestOf) {
+              of {{ g.seriesBestOf }}
+            }
+          }
+        </span>
+      }
     }
-    <button mat-button routerLink="/tournaments">
-      <mat-icon>format_list_bulleted</mat-icon>
-      All Tournaments
-    </button>
+    <div class="position-status" [class.reviewing]="reviewing()">
+      @if (reviewing()) {
+        <span role="status"
+          >Reviewing
+          {{ currentMoveIndex() === -1 ? 'start' : notation(moves()[currentMoveIndex()]) }} ·
+          {{ isLive() ? 'Live at' : statusLabel(g.status) + ' at' }}
+          {{ notation(moves()[moves().length - 1]) }}</span
+        >
+        @if (isLive()) {
+          @if (activeColor()) {
+            <span class="live-clock num"
+              >{{ activeColor() === 'WHITE' ? 'White' : 'Black' }}
+              {{
+                isAwaitingHumanMove()
+                  ? '· Your turn'
+                  : moveTimerSeconds() !== null
+                    ? moveTimerDisplay()
+                    : 'to move'
+              }}</span
+            >
+          }
+          <button mat-flat-button class="return-live" (click)="returnToLive()">
+            Return to live
+          </button>
+        }
+      } @else {
+        <span class="state" [class.live]="isLive()">{{ statusLabel(g.status) }}</span>
+        @if (isLive() && seriesStanding(); as standing) {
+          <span class="series-standing" [title]="standing">{{ standing }}</span>
+        }
+      }
+    </div>
     @if (g.openingName) {
       @let opening = (g.openingEco ? g.openingEco + ' · ' : '') + g.openingName;
       <p class="opening-label" [attr.title]="opening">{{ opening }}</p>
@@ -67,58 +92,116 @@
       <mat-icon aria-hidden="true">{{ evaluationStatusIcon() }}</mat-icon>
       <span>{{ evaluationStatusLabel() }}</span>
     </div>
-    @if (moveTimerSeconds() !== null && !isAwaitingHumanMove()) {
-      <div class="move-timer" [class.warning]="moveTimerWarning()">
-        <mat-icon>timer</mat-icon>
-        <span class="timer-label">{{ activeColor() === 'BLACK' ? 'Black' : 'White' }} to move</span>
-        <span class="timer-value num">{{ moveTimerDisplay() }}</span>
-      </div>
-    } @else if (isAwaitingHumanMove()) {
-      <div class="move-timer waiting-human">
-        <mat-icon>person</mat-icon>
-        <span class="timer-label">{{ activeHumanPlayerLabel() }} to move</span>
-        <span class="timer-value num">Your turn</span>
-      </div>
-    } @else if (isLive() && activeColor() && noMoveTimeLimit()) {
-      <div class="move-timer no-time-limit">
-        <mat-icon>timer_off</mat-icon>
-        <span class="timer-label">{{ activeColor() === 'BLACK' ? 'Black' : 'White' }} to move</span>
-        <span class="timer-value num">No time limit</span>
-      </div>
-    }
-  </div>
 
+    <span class="num game-spend">{{ g.totalCostUsd | currency: 'USD' }}</span>
+    <button
+      mat-button
+      (click)="detailsOpen.set(!detailsOpen())"
+      aria-controls="game-details"
+      [attr.aria-expanded]="detailsOpen()"
+    >
+      <mat-icon>info_outline</mat-icon>Game details
+    </button>
+    <button
+      mat-icon-button
+      (click)="focusMode.set(!focusMode())"
+      [attr.aria-label]="focusMode() ? 'Exit focus mode' : 'Focus mode'"
+      [title]="focusMode() ? 'Exit focus mode (Esc)' : 'Focus mode'"
+    >
+      <mat-icon>{{ focusMode() ? 'close_fullscreen' : 'open_in_full' }}</mat-icon>
+    </button>
+  </div>
+  <app-game-info-bar
+    [game]="g"
+    [showDetails]="detailsOpen()"
+    id="game-details"
+    [retryInfo]="retryInfo()"
+    [truncationLimit]="truncationPauseLimit()"
+    [truncationModelMaximum]="truncationModelMaximum()"
+    [truncationEffort]="truncationEffort()"
+    [saving]="savingLimit() || !gameActionsAvailable()"
+    [spendCheckBlocked]="spendCheckBlock()"
+    (raiseLimitAndResume)="saveTruncationFixAndResume($event)"
+    (spendCheckedResume)="resumeAfterSpendCheck($event)"
+  />
+
+  @if (g.status === 'PAUSED' && g.resumeRequestedAt) {
+    <app-queued-resume
+      [capacity]="g.runCapacity"
+      [cancelDisabled]="!gameActionsAvailable()"
+      (cancelRequest)="cancelResumeRequest(g)"
+    />
+  }
+
+  <ng-template #playerRow let-white>
+    @let model = white ? g.whiteModelId : g.blackModelId;
+    @let player = (white ? g.whitePlayerName : g.blackPlayerName) || 'TBD';
+    @let side = white ? 'WHITE' : 'BLACK';
+    @let captures = white ? capturedMaterial().whiteCaptured : capturedMaterial().blackCaptured;
+    @let edge = white ? whiteMaterialEdge() : blackMaterialEdge();
+    <div
+      class="capture-strip"
+      [class.white]="white"
+      [class.black]="!white"
+      [class.top]="white === flipped()"
+      [class.bottom]="white !== flipped()"
+    >
+      @if (model) {
+        <app-provider-logo [modelId]="model" [size]="22" />
+      }
+      <strong class="player-name" [title]="player">{{ player }}</strong>
+      <span class="side-label"><span class="side-dot"></span>{{ white ? 'White' : 'Black' }}</span>
+      <div
+        class="capture-pieces"
+        [class.has-pieces]="captures.length"
+        [attr.aria-label]="white ? 'White captures' : 'Black captures'"
+        role="group"
+      >
+        @for (piece of captures; track $index; let i = $index) {
+          <img
+            class="captured-piece"
+            [class.stacked]="i > 0 && captures[i - 1] === piece"
+            [src]="pieceImage(white ? 'black' : 'white', piece)"
+            [alt]="pieceName(white ? 'black' : 'white', piece)"
+            draggable="false"
+          />
+        } @empty {
+          <span class="capture-empty cdk-visually-hidden">None</span>
+        }
+      </div>
+      @if (edge > 0) {
+        <span class="material-edge num">+{{ edge }}</span>
+      }
+      @if (positionSide() === side) {
+        <div class="move-timer" [class.warning]="!reviewing() && moveTimerWarning()">
+          @if (reviewing()) {
+            To move
+          } @else if (isAwaitingHumanMove()) {
+            Your turn
+          } @else if (moveTimerSeconds() !== null) {
+            <mat-icon>timer</mat-icon> Thinking
+            <span class="timer-value num">{{ moveTimerDisplay() }}</span>
+          } @else {
+            To move
+            @if (noMoveTimeLimit()) {
+              · No time limit
+            }
+          }
+        </div>
+      }
+    </div>
+  </ng-template>
   <div
     class="game-layout"
+    [class.reviewing]="reviewing()"
+    [class.focused]="focusMode()"
     #gameLayout
     [class.has-result]="!!g.result"
     [style.--game-layout-top]="layoutTop() === null ? null : layoutTop() + 'px'"
   >
     <div class="board-section" #boardSection>
       <div class="board-frame">
-        <div class="capture-strip top">
-          <span class="capture-label">White captures</span>
-          <div
-            class="capture-pieces"
-            [class.has-pieces]="capturedMaterial().whiteCaptured.length > 0"
-          >
-            @for (piece of capturedMaterial().whiteCaptured; track $index; let i = $index) {
-              <img
-                class="captured-piece"
-                [class.stacked]="i > 0 && capturedMaterial().whiteCaptured[i - 1] === piece"
-                [src]="pieceImage('black', piece)"
-                [alt]="pieceName('black', piece)"
-                draggable="false"
-              />
-            } @empty {
-              <span class="capture-empty">None</span>
-            }
-          </div>
-          @if (whiteMaterialEdge() > 0) {
-            <span class="material-edge num">+{{ whiteMaterialEdge() }}</span>
-          }
-        </div>
-
+        <ng-container *ngTemplateOutlet="playerRow; context: { $implicit: flipped() }" />
         <div class="board-container">
           @if (showEvaluationBar()) {
             <app-advantage-bar
@@ -145,6 +228,7 @@
           />
         </div>
 
+        <ng-container *ngTemplateOutlet="playerRow; context: { $implicit: !flipped() }" />
         @if (pendingPromotion()) {
           <div class="promotion-picker">
             <span class="promotion-label">Promote to:</span>
@@ -209,72 +293,12 @@
         }
 
         <div class="board-controls">
-          <button
-            mat-icon-button
-            (click)="goFirst()"
-            matTooltip="First move"
-            aria-label="First move"
-          >
-            <mat-icon>first_page</mat-icon>
-          </button>
-          <button
-            mat-icon-button
-            (click)="goPrev()"
-            matTooltip="Previous move"
-            aria-label="Previous move"
-          >
-            <mat-icon>chevron_left</mat-icon>
-          </button>
-          <button mat-icon-button (click)="goNext()" matTooltip="Next move" aria-label="Next move">
-            <mat-icon>chevron_right</mat-icon>
-          </button>
-          <button mat-icon-button (click)="goLast()" matTooltip="Last move" aria-label="Last move">
-            <mat-icon>last_page</mat-icon>
-          </button>
-          <button
-            mat-icon-button
-            (click)="flipBoard()"
-            matTooltip="Flip board"
-            aria-label="Flip board"
-          >
-            <mat-icon>swap_vert</mat-icon>
-          </button>
-          <button mat-button [matMenuTriggerFor]="boardMenu" aria-label="Board colours">
-            <mat-icon>palette</mat-icon>
-            Board
-          </button>
-          <mat-menu #boardMenu="matMenu">
-            @for (option of boardTheme.options; track option.value) {
-              <button
-                mat-menu-item
-                role="menuitemradio"
-                [attr.aria-checked]="boardTheme.theme() === option.value"
-                (click)="boardTheme.select(option.value)"
-              >
-                <mat-icon aria-hidden="true">{{
-                  boardTheme.theme() === option.value ? 'check' : ''
-                }}</mat-icon>
-                <span
-                  class="board-swatch"
-                  [attr.data-board]="option.value"
-                  aria-hidden="true"
-                ></span>
-                {{ option.label }}
-              </button>
-            }
-          </mat-menu>
-          <button
-            mat-icon-button
-            (click)="exportPgn()"
-            matTooltip="Export PGN"
-            aria-label="Export PGN"
-          >
-            <mat-icon>download</mat-icon>
-          </button>
           @if (practicePly() !== null) {
             <button
               mat-button
+              class="practice-trigger"
               [matMenuTriggerFor]="practiceSides"
+              (menuOpened)="stopPlayback()"
               [disabled]="creatingPractice() || !gameActionsAvailable()"
             >
               Play from here
@@ -286,30 +310,100 @@
                 </button>
               }
             </mat-menu>
+          } @else {
+            <span class="shown-move num">{{ selectedPoint()?.label || 'Start' }}</span>
           }
-        </div>
-
-        <div class="capture-strip bottom">
-          <span class="capture-label">Black captures</span>
-          <div
-            class="capture-pieces"
-            [class.has-pieces]="capturedMaterial().blackCaptured.length > 0"
-          >
-            @for (piece of capturedMaterial().blackCaptured; track $index; let i = $index) {
-              <img
-                class="captured-piece"
-                [class.stacked]="i > 0 && capturedMaterial().blackCaptured[i - 1] === piece"
-                [src]="pieceImage('white', piece)"
-                [alt]="pieceName('white', piece)"
-                draggable="false"
-              />
-            } @empty {
-              <span class="capture-empty">None</span>
-            }
+          <div class="transport">
+            <button
+              mat-icon-button
+              (click)="goFirst()"
+              matTooltip="First move"
+              aria-label="First move"
+            >
+              <mat-icon>first_page</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              (click)="goPrev()"
+              matTooltip="Previous move"
+              aria-label="Previous move"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              class="playback"
+              [disabled]="!moves().length"
+              (click)="togglePlayback()"
+              [attr.aria-label]="playing() ? 'Pause replay' : 'Play moves'"
+              [title]="playing() ? 'Pause replay' : 'Play moves'"
+            >
+              <mat-icon>{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              (click)="goNext()"
+              matTooltip="Next move"
+              aria-label="Next move"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+            <button
+              #lastButton
+              mat-icon-button
+              (click)="goLast()"
+              matTooltip="Last move"
+              aria-label="Last move"
+            >
+              <mat-icon>last_page</mat-icon>
+            </button>
           </div>
-          @if (blackMaterialEdge() > 0) {
-            <span class="material-edge num">+{{ blackMaterialEdge() }}</span>
-          }
+          <div class="board-tools">
+            <button
+              mat-icon-button
+              (click)="flipBoard()"
+              matTooltip="Flip board"
+              aria-label="Flip board"
+            >
+              <mat-icon>swap_vert</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              [matMenuTriggerFor]="boardMenu"
+              aria-label="Board colours"
+              title="Board colours"
+            >
+              <mat-icon>palette</mat-icon>
+            </button>
+            <mat-menu #boardMenu="matMenu">
+              @for (option of boardTheme.options; track option.value) {
+                <button
+                  mat-menu-item
+                  role="menuitemradio"
+                  [attr.aria-checked]="boardTheme.theme() === option.value"
+                  (click)="boardTheme.select(option.value)"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    boardTheme.theme() === option.value ? 'check' : ''
+                  }}</mat-icon>
+                  <span
+                    class="board-swatch"
+                    [attr.data-board]="option.value"
+                    aria-hidden="true"
+                  ></span>
+                  {{ option.label }}
+                </button>
+              }
+            </mat-menu>
+            <button
+              mat-icon-button
+              (click)="exportPgn()"
+              matTooltip="Export PGN"
+              aria-label="Export PGN"
+            >
+              <mat-icon>download</mat-icon>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -326,6 +420,11 @@
             <mat-button-toggle value="moves">Moves</mat-button-toggle>
             <mat-button-toggle value="feed">Feed</mat-button-toggle>
           </mat-button-toggle-group>
+          @if (moves().at(-1); as last) {
+            <span class="move-count"
+              >{{ last.moveNumber }} {{ last.moveNumber === 1 ? 'move' : 'moves' }}</span
+            >
+          }
         </mat-card-header>
         <mat-card-content>
           @if (recordView() === 'moves') {
@@ -335,6 +434,10 @@
               [moves]="moves()"
               [currentIndex]="currentMoveIndex()"
               [compact]="false"
+              [history]="history()"
+              [messages]="messageIndices()"
+              [hovered]="hovered()"
+              (preview)="hovered.set($event)"
               (moveSelected)="goToMove($event)"
             />
           } @else {
@@ -344,6 +447,9 @@
                   type="button"
                   class="timeline-event"
                   [class.clickable]="event.moveIndex !== null"
+                  [class.linked]="event.moveIndex !== null && event.moveIndex === hovered()"
+                  (pointerenter)="hovered.set(event.moveIndex)"
+                  (pointerleave)="hovered.set(null)"
                   [class.move-event]="event.tone === 'move'"
                   [class.warning-event]="event.tone === 'warning'"
                   [class.success-event]="event.tone === 'success'"
@@ -387,24 +493,49 @@
               }
             </div>
           }
+          <app-evaluation-history
+            [history]="history()"
+            [hovered]="hovered()"
+            (preview)="hovered.set($event)"
+            [selected]="currentMoveIndex()"
+            (selectMove)="goToMove($event)"
+            (swingSelected)="showSwing($event)"
+          />
         </mat-card-content>
       </mat-card>
     </div>
 
     <div class="chat-column">
       <app-chat-panel
-        [messages]="chatMessages()"
+        [messages]="visibleMessages()"
+        [moves]="moves()"
+        [reviewIndex]="reviewing() ? currentMoveIndex() : null"
+        [laterMessages]="chatMessages().length - visibleMessages().length"
         [whitePlayerName]="g.whitePlayerName"
         [blackPlayerName]="g.blackPlayerName"
         [chatMode]="displayedChatMode()"
         [banterLevel]="displayedBanterLevel()"
         [moveIndexByPly]="chatMoveIndexByPly()"
+        [hovered]="hovered()"
+        (preview)="hovered.set($event)"
+        (latest)="returnToLive()"
         (moveSelected)="showChatMove($event)"
-      />
+      >
+        @if (showingImpact()) {
+          <app-move-impact
+            [point]="selectedPoint()"
+            [history]="history()"
+            [move]="moves()[currentMoveIndex()]"
+            [squares]="lastMove()"
+            [dismissible]="!reviewing()"
+            (dismiss)="inspectedSwing.set(null)"
+          />
+        }
+      </app-chat-panel>
     </div>
   </div>
 
-  @if (isAwaitingHumanMove()) {
+  @if (isAwaitingHumanMove() && !reviewing()) {
     <mat-card class="human-move-card">
       <mat-card-header>
         <mat-card-title>Human Move</mat-card-title>

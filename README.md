@@ -22,7 +22,7 @@
 Run single-elimination tournaments between [OpenRouter](https://openrouter.ai) models on your own machine. Pick the participants, watch every move and message, join as a human player, and compare results, reliability and reported cost.
 
 <p align="center">
-  <img src="docs/screenshots/live-game-light.png" alt="Live game with moves, board and chat trash talk">
+  <img src="docs/screenshots/live-game-light.png" alt="Live game with the series score, evaluation chart and chat linked to moves">
   <br>
   <sub>Screenshots use fictional models and example data.</sub>
 </p>
@@ -64,7 +64,7 @@ As a side note, it is a **benchmaxxing smell test**: legality checks, retries an
 - [Tournaments](docs/how-it-works.md#tournament-formats-and-draw-policies): pit models against each other in brackets and best-of series.
 - [Stockfish ladder](docs/how-it-works.md#stockfish-ladder): compare models against the same Stockfish setup across paired openings and colors.
 - [Auto-run](docs/how-it-works.md#auto-run): run tournaments with concurrent games, budget controls and pause/resume.
-- [Live games and chat](docs/how-it-works.md#live-settings): watch every move, follow the trash talk and review earlier positions.
+- [Live games and replay](docs/how-it-works.md#game-view-layout) let you follow the chat and revisit the biggest evaluation swing.
 - [Move quality](docs/how-it-works.md#move-quality): spot blunders, mistakes and missed mates with Stockfish evaluation.
 - [Model picker](docs/how-it-works.md#choosing-participants-and-model-picker) and [reasoning effort](docs/how-it-works.md#reasoning-effort): compare models, prices and capabilities, then choose how hard they think.
 - [Analytics](docs/how-it-works.md#analytics-and-reliability) and [leaderboard](docs/how-it-works.md#leaderboard): compare results, reliability, costs and Elo across tournaments.
@@ -78,11 +78,18 @@ As a side note, it is a **benchmaxxing smell test**: legality checks, retries an
 
 <img src="docs/screenshots/tournament-setup-light.png" alt="Tournament setup with the model picker open: prices, context, reasoning effort and a cost estimate">
 
-<sub><b>Set up a tournament</b>: pick models by price and capability, set reasoning effort per participant, and see the estimated spend before you start.</sub>
+<sub><b>Set up a tournament.</b> Compare prices, choose reasoning effort and preview spending.</sub>
 
-<img src="docs/screenshots/tournament-bracket-light.png" alt="Knockout bracket with a live final, run limits and total spend">
+<img src="docs/screenshots/tournament-bracket-light.png" alt="Knockout bracket highlighting a finalist’s path to the live game">
 
-<sub><b>Follow the bracket</b>: auto-run plays the games within your budget; jump into the live final.</sub>
+<sub><b>Follow the bracket.</b> Select a finalist to trace their path, then watch the deciding games.</sub>
+
+<details>
+<summary>See a replay with the largest evaluation swing</summary>
+
+<img src="docs/screenshots/replay-light.png" alt="Replay of 12…cxd4 with the evaluation change and matching chat">
+
+</details>
 
 ## How it works
 

@@ -1,6 +1,9 @@
 @use 'sass:map';
 @use 'sass:list';
 @use '@angular/material' as mat;
+@use '@angular/cdk' as cdk;
+
+@include cdk.a11y-visually-hidden();
 
 // Derived roles resolve at the active theme root, including body-only dark themes.
 @mixin derived-roles {
@@ -95,7 +98,19 @@ html {
   --app-segmented-height: 36px;
   /* Header block of the game view's side cards: a segmented control with its 1px border. */
   --app-side-card-header-height: calc(var(--app-segmented-height) + 2px);
-  --app-game-record-min-width: 21.5rem;
+  --app-game-record-min-width: 18.5rem;
+  --app-toolbar-height: 56px;
+  --app-row-height: 34px;
+  --app-preview-size: 232px;
+  --app-final-width: 400px;
+  --app-game-control-size: 36px;
+  --app-game-mark-size: 14px;
+  --app-chart-hint: 9rem;
+  --app-square-label: 0.6875rem;
+  --app-board-coordinate: #10170c;
+  --app-history-height: 68px;
+  --app-capture-size: 20px;
+  --app-game-board-limit: 820px;
   --app-game-chat-min-width: 18rem;
   --app-game-record-stacked-max-height: min(32rem, 70dvh);
   --app-game-chat-stacked-max-height: min(24rem, 50dvh);

@@ -570,6 +570,73 @@ describe('BracketDisplay rendering', () => {
     return match;
   }
 
+  it.each([
+    ['3. Qxe5# 1-0', '3. Qxe5#'],
+    ['1. d4 Nf6 *', '1…Nf6'],
+    ['1. e4 e5 2. Nf3 1/2-1/2', '2. Nf3'],
+    ['1. e4 Nc6 0-1', '1…Nc6'],
+    ['*', null],
+  ])('displays the last move without the PGN result in %s', (pgn, expected) => {
+    const component = new BracketDisplay();
+    component.games = [game('last', 'Final', 0, { pgn })];
+    expect(component.rounds()[0].games[0].lastNotation).toBe(expected);
+  });
+
+  it('traces finalists by id across colour swaps and keeps the selected path across refreshes', () => {
+    const games = [
+      game('semi-a', 'Semifinal', 0, {
+        whitePlayerName: 'Same',
+        whiteParticipantId: 'a',
+        blackParticipantId: 'c',
+        status: 'COMPLETED',
+        result: 'WHITE_WINS',
+      }),
+      game('semi-b', 'Semifinal', 1, {
+        whitePlayerName: 'Same',
+        whiteParticipantId: 'b',
+        blackParticipantId: 'd',
+        status: 'COMPLETED',
+        result: 'WHITE_WINS',
+      }),
+      game('final', 'Final', 0, {
+        whitePlayerName: 'Same',
+        blackPlayerName: 'Same',
+        whiteParticipantId: 'b',
+        blackParticipantId: 'a',
+        status: 'IN_PROGRESS',
+        pgn: '1. e4 e5 2. Nf3',
+        currentFen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+      }),
+    ];
+    const fixture = render(games);
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.preview')?.textContent).toContain('2. Nf3');
+    expect(el.querySelector('.progress')?.textContent).toContain('2 of 3');
+    const select = el.querySelector<HTMLButtonElement>('.black .trace-player')!;
+    select.click();
+    fixture.detectChanges();
+    expect(select.getAttribute('aria-pressed')).toBe('true');
+    const path = () =>
+      Array.from(el.querySelectorAll('.match-card.traced'), (c) => c.getAttribute('data-game-id'));
+    expect(path()).toEqual(['semi-a', 'final']);
+    fixture.componentRef.setInput(
+      'games',
+      games.map((g) => ({ ...g })),
+    );
+    fixture.detectChanges();
+    expect(path()).toEqual(['semi-a', 'final']);
+    const other = el.querySelector('.final-round .player.white')!;
+    other.dispatchEvent(new Event('pointerenter'));
+    fixture.detectChanges();
+    expect(path()).toEqual(['semi-b', 'final']);
+    other.dispatchEvent(new Event('pointerleave'));
+    fixture.detectChanges();
+    expect(path()).toEqual(['semi-a', 'final']);
+    el.querySelector<HTMLButtonElement>('.progress button')!.click();
+    fixture.detectChanges();
+    expect(path()).toEqual([]);
+  });
+
   it('hides the score of a series that has not been played yet', () => {
     const fixture = render([game('semi-1', 'Semifinal', 0, { seriesBestOf: 3 })]);
 

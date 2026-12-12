@@ -1,7 +1,7 @@
 import { BoardThemeService } from './services/board-theme.service';
 import { OpenRouterAccess } from './services/openrouter-access';
 import { Component, OnInit, signal } from '@angular/core';
-import { RouterOutlet, RouterLink } from '@angular/router';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatButtonModule } from '@angular/material/button';
 import { LiveGamesSwitcher } from './components/live-games-switcher/live-games-switcher';
@@ -12,6 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [
     RouterOutlet,
     RouterLink,
+    RouterLinkActive,
     MatToolbarModule,
     MatButtonModule,
     MatIconModule,

@@ -3,6 +3,9 @@
 }
 
 .game-info-bar {
+  &[hidden] {
+    display: none;
+  }
   padding: var(--app-space-2) 20px;
   display: grid;
   gap: var(--app-space-2);
@@ -29,6 +32,12 @@
   gap: 10px;
 }
 
+.players,
+.player,
+.player-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .player-meta {
   display: grid;
   gap: 1px;

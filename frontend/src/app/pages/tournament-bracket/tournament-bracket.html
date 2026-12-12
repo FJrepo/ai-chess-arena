@@ -3,10 +3,8 @@
   <div class="bracket-page desktop-page">
     <div class="header-v2">
       <div class="header-left">
-        <span class="page-kicker">Tournament View</span>
         <div class="title-row">
-          <mat-icon class="tournament-icon">emoji_events</mat-icon>
-          <h2>{{ t.name }}</h2>
+          <h1>{{ t.name }}</h1>
         </div>
         <div class="meta-row">
           <span class="status-badge" [attr.data-status]="t.status">
@@ -27,66 +25,15 @@
           }
           <span class="count-tag">{{ t.participants.length }} Players</span>
           <span class="count-tag">{{ t.games.length }} Games</span>
-          <span class="count-tag">Best of {{ t.matchupBestOf }}</span>
-          <span class="count-tag"
-            >Legal move hints {{ t.legalMoveHints === false ? 'off' : 'on' }}</span
-          >
-          @if (t.finalsBestOf) {
-            <span class="count-tag">Final best of {{ t.finalsBestOf }}</span>
+          @if (t.format === 'SINGLE_ELIMINATION') {
+            <span class="count-tag">Single elimination</span>
           }
         </div>
       </div>
 
-      <div class="header-right">
-        <a mat-stroked-button [routerLink]="['/tournaments', t.id, 'rematch']">
-          Run this tournament again
-        </a>
-        <button
-          mat-stroked-button
-          class="export-trigger"
-          [matMenuTriggerFor]="exportMenu"
-          [disabled]="exporting()"
-          disabledInteractive
-        >
-          Export
-          <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
-        </button>
-        <mat-menu #exportMenu="matMenu" aria-label="Export tournament">
-          @for (format of exportFormats; track format) {
-            <button
-              mat-menu-item
-              (click)="exportTournament(format)"
-              [disabled]="exporting()"
-              [attr.aria-label]="'Download tournament ' + format.toUpperCase()"
-            >
-              {{ format.toUpperCase() }}
-            </button>
-          }
-        </mat-menu>
-        <button
-          mat-stroked-button
-          class="cancel-tournament"
-          (click)="cancelTournament()"
-          [disabled]="!canCancel()"
-        >
-          {{ cancelling() ? 'Cancelling…' : 'Cancel tournament' }}
-        </button>
-        @if (costSummary(); as summary) {
-          <div class="quick-cost">
-            <span class="label">Total Spend</span>
-            <span class="value num">{{ summary.totalCostUsd | currency: 'USD' }}</span>
-          </div>
-        }
-        <button mat-icon-button (click)="loadCostSummary()" [disabled]="costSummaryLoading()">
-          <mat-icon [class.spinning]="costSummaryLoading()">refresh</mat-icon>
-        </button>
-      </div>
-    </div>
-
-    @if (t.status !== 'CREATED') {
-      @let showRunTotals = hasActiveRun() || t.autoRunStatus === 'FINISHED';
-      <mat-card class="auto-run-panel">
-        <mat-card-content>
+      @if (t.status !== 'CREATED') {
+        @let showRunTotals = hasActiveRun() || t.autoRunStatus === 'FINISHED';
+        <section class="auto-run-panel">
           <div class="run-summary">
             <p #runStatus class="run-status" role="status" tabindex="-1">
               {{
@@ -106,16 +53,23 @@
                 }
               }
               @if (showRunTotals) {
-                · {{ runSpend() | currency: 'USD' }}
-                @if (t.budgetUsd !== null && t.budgetUsd !== undefined) {
-                  of
-                  {{ t.budgetUsdExact ? '$' + t.budgetUsdExact : (t.budgetUsd | currency: 'USD') }}
-                }
-                spent
-                @if (t.budgetUsd === null || t.budgetUsd === undefined) {
-                  · no budget cap
-                }
-                · {{ attentionGames() }} need attention
+                <span class="cdk-visually-hidden"
+                  >· {{ runSpend() | currency: 'USD' }}
+                  @if (t.budgetUsd !== null && t.budgetUsd !== undefined) {
+                    of
+                    {{
+                      t.budgetUsdExact ? '$' + t.budgetUsdExact : (t.budgetUsd | currency: 'USD')
+                    }}
+                  }
+                  spent
+                  @if (t.budgetUsd === null || t.budgetUsd === undefined) {
+                    · no budget cap
+                  }
+                </span>
+                <span class="cdk-visually-hidden">·&ngsp;</span>
+                <span class="attention-count" [class.attention]="attentionGames() > 0"
+                  >{{ attentionGames() }} need attention</span
+                >
               } @else {
                 · limit {{ runConcurrency }} ·
                 @if (!validRunBudget) {
@@ -130,6 +84,9 @@
                 } @else {
                   no budget cap
                 }
+              }
+              @if (!showRunTotals && attentionGames() > 0) {
+                · <span class="attention">{{ attentionGames() }} need attention</span>
               }
             </p>
             @if (liveGames.length === 1) {
@@ -152,92 +109,238 @@
               </mat-menu>
             }
           </div>
-          @if (t.autoRunPauseReason) {
-            <p>{{ t.autoRunPauseReason }}</p>
-          }
-          <div class="run-controls">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Concurrent games</mat-label>
-              <mat-select [(ngModel)]="runConcurrency" [disabled]="!canRun()">
-                @for (n of concurrencyOptions; track n) {
-                  <mat-option [value]="n">{{ n }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Budget (USD, optional)</mat-label>
-              <input
-                matInput
-                type="text"
-                inputmode="decimal"
-                [attr.aria-invalid]="!validRunBudget"
-                [attr.aria-describedby]="!validRunBudget ? 'run-budget-error' : null"
-                [(ngModel)]="runBudget"
-                [disabled]="!canRun()"
-              />
-            </mat-form-field>
-            @if (t.autoRunStatus === 'RUNNING') {
-              <button
-                mat-stroked-button
-                class="pause-run"
-                (click)="pauseRun()"
-                [disabled]="!canRun()"
-              >
-                Pause
-              </button>
-            } @else {
-              <button
-                mat-raised-button
-                color="primary"
-                class="start-run"
-                (click)="runTournament()"
-                [disabled]="!canRun() || !validRunSettings"
-              >
-                {{ t.autoRunStatus === 'PAUSED' ? 'Resume run' : 'Run tournament' }}
-              </button>
-            }
-            @if (hasActiveRun()) {
-              <div class="run-save-controls">
+          @if (t.status === 'IN_PROGRESS') {
+            <div class="run-actions">
+              @if (t.autoRunStatus === 'RUNNING') {
                 <button
                   mat-stroked-button
-                  class="save-run"
-                  (click)="saveRunSettings()"
-                  [disabled]="!canRun() || !validRunSettings || !runSettingsChanged"
+                  class="pause-run"
+                  (click)="pauseRun()"
+                  [disabled]="!canRun()"
                 >
-                  Save limits
+                  Pause auto-run
                 </button>
-                @if (runSettingsChanged) {
-                  <span class="run-unsaved run-hint">Unsaved changes</span>
-                }
-              </div>
-            }
-          </div>
-          @if (!validRunBudget) {
-            <p id="run-budget-error" role="alert">
-              Enter a positive budget with at most two decimal places that can be saved without
-              rounding, or clear the field for no cap.
-            </p>
+              } @else if (runSettingsChanged && view() !== 'Settings') {
+                <button mat-stroked-button class="review-limits" (click)="view.set('Settings')">
+                  Review limits
+                </button>
+              } @else {
+                <button
+                  mat-raised-button
+                  color="primary"
+                  class="start-run"
+                  (click)="runTournament()"
+                  [disabled]="!canRun() || !validRunSettings"
+                >
+                  {{ t.autoRunStatus === 'PAUSED' ? 'Resume run' : 'Run tournament' }}
+                </button>
+              }
+            </div>
           }
-          <p class="run-hint">
-            Queued resumes go first. Start human games manually. In-flight answers can exceed the
-            budget.
-          </p>
-        </mat-card-content>
-      </mat-card>
+        </section>
+      }
+      <div class="header-right">
+        <button
+          class="quick-cost"
+          (click)="view.set(t.status === 'IN_PROGRESS' ? 'Settings' : 'Spending')"
+          [title]="t.status === 'IN_PROGRESS' ? 'Edit run limits' : 'View spending'"
+        >
+          <span class="label">Total spend</span>
+          <span class="value num"
+            >{{ runSpend() | currency: 'USD' }}
+            @if (t.budgetUsd !== null && t.budgetUsd !== undefined) {
+              <small
+                >/
+                {{
+                  t.budgetUsdExact ? '$' + t.budgetUsdExact : (t.budgetUsd | currency: 'USD')
+                }}</small
+              >
+            }
+          </span>
+          @if (budgetPercent() !== null) {
+            <span class="budget-meter" aria-hidden="true"
+              ><span [style.width.%]="budgetPercent()"></span
+            ></span>
+          }
+        </button>
+        <button
+          mat-stroked-button
+          class="export-trigger"
+          [matMenuTriggerFor]="exportMenu"
+          [disabled]="exporting()"
+          disabledInteractive
+        >
+          Export
+          <mat-icon iconPositionEnd aria-hidden="true">expand_more</mat-icon>
+        </button>
+        <mat-menu #exportMenu="matMenu" aria-label="Export tournament">
+          @for (format of exportFormats; track format) {
+            <button
+              mat-menu-item
+              (click)="exportTournament(format)"
+              [disabled]="exporting()"
+              [attr.aria-label]="'Download tournament ' + format.toUpperCase()"
+            >
+              {{ format.toUpperCase() }}
+            </button>
+          }
+        </mat-menu>
+      </div>
+    </div>
+    @if (t.autoRunPauseReason) {
+      <p class="attention" role="status">{{ t.autoRunPauseReason }}</p>
     }
 
-    <mat-expansion-panel class="cost-panel" [expanded]="false">
-      <mat-expansion-panel-header>
-        <mat-panel-title>
-          <mat-icon>payments</mat-icon>
-          Detailed Spend Summary
-        </mat-panel-title>
-      </mat-expansion-panel-header>
+    <nav class="sections" aria-label="Tournament views">
+      @for (label of views; track label) {
+        <button type="button" [attr.aria-pressed]="view() === label" (click)="view.set(label)">
+          {{ label }}
+          @if (label === 'Settings' && runSettingsChanged && t.status === 'IN_PROGRESS') {
+            <span class="attention">Unsaved</span>
+          }
+        </button>
+      }
+    </nav>
+
+    <section class="auto-run-panel settings" [hidden]="view() !== 'Settings'">
+      <h2>Tournament settings</h2>
+      <p>
+        Best of {{ t.matchupBestOf }}
+        @if (t.finalsBestOf) {
+          · Final best of {{ t.finalsBestOf }}
+        }
+        · Legal move hints {{ t.legalMoveHints === false ? 'off' : 'on' }}
+      </p>
+      @if (t.status === 'IN_PROGRESS') {
+        <div class="run-controls">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Concurrent games</mat-label>
+            <mat-select [(ngModel)]="runConcurrency" [disabled]="!canRun()">
+              @for (n of concurrencyOptions; track n) {
+                <mat-option [value]="n">{{ n }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Budget (USD, optional)</mat-label>
+            <input
+              matInput
+              type="text"
+              inputmode="decimal"
+              [attr.aria-invalid]="!validRunBudget"
+              [attr.aria-describedby]="!validRunBudget ? 'run-budget-error' : null"
+              [(ngModel)]="runBudget"
+              [disabled]="!canRun()"
+            />
+          </mat-form-field>
+          @if (hasActiveRun()) {
+            <div class="run-save-controls">
+              <button
+                mat-stroked-button
+                class="save-run"
+                (click)="saveRunSettings()"
+                [disabled]="!canRun() || !validRunSettings || !runSettingsChanged"
+              >
+                Save limits
+              </button>
+              @if (runSettingsChanged) {
+                <span class="run-unsaved run-hint">Unsaved changes</span>
+              }
+            </div>
+          }
+        </div>
+        @if (!validRunBudget) {
+          <p id="run-budget-error" role="alert">
+            Enter a positive budget with at most two decimal places that can be saved without
+            rounding, or clear the field for no cap.
+          </p>
+        }
+      }
+      <div class="run-controls">
+        <a mat-stroked-button [routerLink]="['/tournaments', t.id, 'rematch']">
+          Run this tournament again
+        </a>
+        <button
+          mat-stroked-button
+          class="cancel-tournament"
+          (click)="cancelTournament()"
+          [disabled]="!canCancel()"
+        >
+          {{ cancelling() ? 'Cancelling…' : 'Cancel tournament' }}
+        </button>
+      </div>
+    </section>
+
+    @if (view() === 'Games') {
+      <div class="game-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th class="num">Match</th>
+              <th class="num">Game</th>
+              <th>White</th>
+              <th>Black</th>
+              <th>Status</th>
+              <th>Open</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (game of t.games; track game.id) {
+              <tr>
+                <td>{{ game.bracketRound || '—' }}</td>
+                <td class="num">
+                  {{ game.bracketPosition === null ? '—' : game.bracketPosition + 1 }}
+                </td>
+                <td class="num">{{ game.seriesGameNumber }}</td>
+                <td>{{ game.whitePlayerName || 'TBD' }}</td>
+                <td>{{ game.blackPlayerName || 'TBD' }}</td>
+                <td>{{ isByeGame(game) ? 'Bye' : gameLabel(game.status) }}</td>
+                <td>
+                  @if (!isByeGame(game)) {
+                    <a mat-button [routerLink]="['/games', game.id]">{{
+                      game.status === 'IN_PROGRESS'
+                        ? 'Watch live'
+                        : game.status === 'COMPLETED' || game.status === 'FORFEIT'
+                          ? 'Review'
+                          : 'View'
+                    }}</a>
+                  } @else {
+                    —
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7">Generate the bracket to see games.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <section class="cost-panel" [hidden]="view() !== 'Spending'">
+      <div class="spend-title">
+        <h2>Detailed spend summary</h2>
+        <button
+          mat-icon-button
+          aria-label="Refresh spending"
+          (click)="loadCostSummary()"
+          [disabled]="costSummaryLoading()"
+        >
+          <mat-icon [class.spinning]="costSummaryLoading()">refresh</mat-icon>
+        </button>
+      </div>
 
       @if (costSummaryError()) {
         <p class="summary-error">{{ costSummaryError() }}</p>
       } @else if (costSummary(); as summary) {
         <div class="cost-details-grid">
+          <div class="cost-stat">
+            <span class="stat-label">Total spend</span
+            ><span class="stat-value num">{{ summary.totalCostUsd | currency: 'USD' }}</span>
+          </div>
           <div class="cost-stat">
             <span class="stat-label">Avg / Game</span>
             <span class="stat-value num">{{
@@ -278,9 +381,16 @@
           </div>
         }
       }
-    </mat-expansion-panel>
+    </section>
 
-    @if (t.status === 'CREATED' && t.participants.length >= 2) {
+    @if (
+      view() === 'Bracket' &&
+      t.games.length === 0 &&
+      (t.status !== 'CREATED' || t.participants.length < 2)
+    ) {
+      <p>No bracket yet. Check the tournament participants and settings.</p>
+    }
+    @if (view() === 'Bracket' && t.status === 'CREATED' && t.participants.length >= 2) {
       <div class="generate-section">
         <mat-icon class="generate-icon">hub</mat-icon>
         <p>{{ t.participants.length }} participants are ready to compete.</p>
@@ -303,18 +413,16 @@
       </div>
     }
 
-    @if (t.games.length > 0) {
-      <mat-expansion-panel>
-        <mat-expansion-panel-header>
-          <mat-panel-title>Participants by seed</mat-panel-title>
-        </mat-expansion-panel-header>
-        <p>Lower seed numbers receive byes and advance under “Higher seed advances”.</p>
-        <ul class="participant-seeds">
-          @for (participant of drawnParticipants(); track participant.id) {
-            <li>Seed {{ participant.seed }}: {{ participant.playerName }}</li>
-          }
-        </ul>
-      </mat-expansion-panel>
+    <section [hidden]="view() !== 'Participants'">
+      <h2>Participants by seed</h2>
+      <p>Lower seed numbers receive byes and advance under “Higher seed advances”.</p>
+      <ul class="participant-seeds">
+        @for (participant of drawnParticipants(); track participant.id) {
+          <li>Seed {{ participant.seed }}: {{ participant.playerName }}</li>
+        }
+      </ul>
+    </section>
+    @if (view() === 'Bracket' && t.games.length > 0) {
       <div class="bracket-container">
         <app-bracket-display
           [games]="t.games"
@@ -328,6 +436,12 @@
           (view)="viewGame($event)"
         />
       </div>
+    }
+    @if (t.status === 'IN_PROGRESS') {
+      <p class="run-hint">
+        Queued resumes go first. Start human games manually. In-flight answers can exceed the
+        budget.
+      </p>
     }
   </div>
 }

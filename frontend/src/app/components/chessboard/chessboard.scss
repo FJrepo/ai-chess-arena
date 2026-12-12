@@ -1,7 +1,6 @@
 :host {
   // The board fills its host's width up to --chessboard-max-size; the host sets the width.
-  // Squares and pieces scale with it (board width = label column + 8 squares).
-  --board-label-size: 24px;
+  // Coordinates sit inside the board without changing the square dimensions.
 
   display: block;
   width: 100%;
@@ -14,32 +13,31 @@
 
 .board {
   display: grid;
-  grid-template-columns: var(--board-label-size) repeat(8, minmax(0, 1fr));
-  grid-template-rows: repeat(8, minmax(0, 1fr)) var(--board-label-size);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1;
   user-select: none;
 }
 
-.rank-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: var(--mat-sys-label-small);
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.file-labels-spacer {
-  width: var(--board-label-size);
-}
-
+.rank-label,
 .file-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: var(--mat-sys-label-small);
-  color: var(--mat-sys-on-surface-variant);
+  position: absolute;
+  pointer-events: none;
+  font-size: var(--app-square-label);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--app-board-coordinate);
+  padding: 0 var(--app-space-half);
+  border-radius: var(--app-space-half);
 }
-
+.rank-label {
+  top: var(--app-space-half);
+  left: var(--app-space-half);
+}
+.file-label {
+  bottom: var(--app-space-half);
+  right: var(--app-space-half);
+}
 .square {
   min-width: 0;
   min-height: 0;
@@ -110,5 +108,13 @@
 
   &[draggable='true']:active {
     cursor: grabbing;
+  }
+}
+
+:host(.mini) {
+  pointer-events: none;
+  .rank-label,
+  .file-label {
+    visibility: hidden;
   }
 }

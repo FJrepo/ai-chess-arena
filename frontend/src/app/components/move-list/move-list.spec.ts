@@ -36,6 +36,21 @@ function render(moves: Move[]): HTMLElement {
 }
 
 describe('MoveListComponent selection', () => {
+  it('keeps duplicates and partial scoresheets under their actual colour', () => {
+    const element = render([
+      move(1, 'BLACK', 'e5'),
+      move(2, 'WHITE', 'Nf3'),
+      move(2, 'WHITE', 'Nc3'),
+      move(2, 'BLACK', 'Nc6'),
+    ]);
+    const labels = (selector: string) =>
+      Array.from(element.querySelectorAll(selector), (node) => node.textContent.trim());
+    expect(labels('.move-heading span')).toEqual(['#', 'White', 'Black']);
+    expect(labels('.white-move')).toEqual(['Nf3', 'Nc3']);
+    expect(labels('.black-move')).toEqual(['e5', 'Nc6']);
+    expect(element.querySelector('.black-move')?.getAttribute('data-ply')).toBe('0');
+  });
+
   it('reveals only the selected ply and preserves manual scroll on move updates', () => {
     const fixture = TestBed.createComponent(MoveListComponent);
     const moves = [move(1, 'WHITE', 'e4'), move(1, 'BLACK', 'e5'), move(2, 'WHITE', 'Nf3')];

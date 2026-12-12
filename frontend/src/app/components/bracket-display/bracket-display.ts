@@ -17,20 +17,27 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Game, RunCapacity } from '../../models/tournament.model';
 import { ProviderLogoComponent } from '../provider-logo/provider-logo';
+import { ChessboardComponent } from '../chessboard/chessboard';
 import { QueuedResume } from '../queued-resume/queued-resume';
 import { compareInstants } from '../../utils/instant';
 import { gameStatusLabel } from '../../utils/status-labels';
 
+import {
+  Participant,
+  whiteOf,
+  blackOf,
+  sameParticipant,
+  isEmptySide,
+  isFinished,
+  isByeGame,
+  seriesScore,
+} from '../../utils/series-score';
+
 interface ConnectorPath {
+  from: string;
+  to: string;
   id: string;
   d: string;
-}
-
-/** One side of a game: the bracket participant id when known, otherwise just the name. */
-interface Participant {
-  /** Null for a side without a participant; undefined in data from older backends. */
-  id: string | null | undefined;
-  name: string | null;
 }
 
 interface SeriesCard {
@@ -63,59 +70,19 @@ interface SeriesCard {
   stateLabel: string;
   stateTone: 'live' | 'paused' | 'ready' | 'pending' | 'complete' | 'forfeit' | 'bye' | 'cancelled';
   detailLabel: string;
-}
-
-const BYE_PLAYER_NAME = 'BYE';
-
-function whiteOf(game: Game): Participant {
-  return { id: game.whiteParticipantId, name: game.whitePlayerName };
-}
-
-function blackOf(game: Game): Participant {
-  return { id: game.blackParticipantId, name: game.blackPlayerName };
-}
-
-/**
- * Same participant: by id when both carry one, so two participants with the same name are never
- * mixed up. Names are only compared when an id is missing (older backends) or neither side has a
- * participant; a side without a participant never matches one with a participant.
- */
-function sameParticipant(a: Participant | null, b: Participant | null): boolean {
-  if (!a || !b) return false;
-  if (a.id && b.id) return a.id === b.id;
-  const idsMissing = a.id === undefined || b.id === undefined || (!a.id && !b.id);
-  return idsMissing && !!a.name && a.name === b.name;
-}
-
-/**
- * A side without a participant. As in the backend, the name is only a fallback when there is no
- * participant id: a real participant named "BYE" still plays.
- */
-function isEmptySide(side: Participant): boolean {
-  if (side.id) return false;
-  return !side.name || !side.name.trim() || side.name === BYE_PLAYER_NAME;
-}
-
-function gameWinner(game: Game): Participant | null {
-  switch (game.result) {
-    case 'WHITE_WINS':
-    case 'BLACK_FORFEIT':
-      return whiteOf(game);
-    case 'BLACK_WINS':
-    case 'WHITE_FORFEIT':
-      return blackOf(game);
-    default:
-      return null;
-  }
-}
-
-function isFinished(game: Game): boolean {
-  return game.status === 'COMPLETED' || game.status === 'FORFEIT';
+  lastNotation: string | null;
 }
 
 @Component({
   selector: 'app-bracket-display',
-  imports: [MatCardModule, MatButtonModule, MatIconModule, ProviderLogoComponent, QueuedResume],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    ProviderLogoComponent,
+    QueuedResume,
+    ChessboardComponent,
+  ],
   templateUrl: './bracket-display.html',
   styleUrl: './bracket-display.scss',
 })
@@ -167,6 +134,40 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
       games: games.sort((a, b) => a.bracketPosition - b.bracketPosition),
     }));
   });
+  readonly pinned = signal<Participant | null>(null);
+  readonly preview = signal<Participant | null>(null);
+  readonly traced = computed(() => this.preview() ?? this.pinned());
+  readonly path = computed(() => {
+    const participant = this.traced();
+    const matches = new Set<string>();
+    if (participant) {
+      for (const round of this.rounds()) {
+        for (const game of round.games) {
+          if (
+            sameParticipant(participant, whiteOf(game.currentGame)) ||
+            sameParticipant(participant, blackOf(game.currentGame))
+          )
+            matches.add(game.id);
+        }
+      }
+    }
+    return matches;
+  });
+  readonly progress = computed(() => {
+    const matches = this.rounds()
+      .flatMap((round) => round.games)
+      .filter((match) => match.stateTone !== 'bye');
+    return { decided: matches.filter((match) => match.isComplete).length, total: matches.length };
+  });
+  readonly whiteOf = whiteOf;
+  readonly blackOf = blackOf;
+  readonly isEmptySide = isEmptySide;
+  readonly sameParticipant = sameParticipant;
+  togglePath(side: Participant) {
+    this.preview.set(null);
+    this.pinned.set(sameParticipant(side, this.pinned()) ? null : side);
+  }
+
   connectorPaths = signal<ConnectorPath[]>([]);
   connectorSvgWidth = signal(0);
   connectorSvgHeight = signal(0);
@@ -374,7 +375,7 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
 
         const midX = fromX + (toX - fromX) / 2;
         const d = `M ${fromX} ${fromY} L ${midX} ${fromY} L ${midX} ${toY} L ${toX} ${toY}`;
-        paths.push({ id: `${game.id}-${targetGame.id}`, d });
+        paths.push({ from: game.id, to: targetGame.id, id: `${game.id}-${targetGame.id}`, d });
       }
     }
 
@@ -418,33 +419,14 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
     const currentGame = activeGame ?? lastGame;
     const lastFinishedGame = [...orderedGames].reverse().find(isFinished) ?? null;
 
-    // The card shows the current game's colours. Wins are counted per participant (by id, by name
-    // only for older data), so a later game that swaps colours still credits the right player.
-    // Only the regular games count toward the score, as in the backend; games beyond best-of-N are
-    // sudden-death tiebreaks, and the first decisive one decides the series.
     const white = whiteOf(currentGame);
     const black = blackOf(currentGame);
-    let whiteWins = 0;
-    let blackWins = 0;
-    let tiebreakWinner: Participant | null = null;
-    for (const game of orderedGames) {
-      const winner = gameWinner(game);
-      if (!winner) continue;
-      if (game.seriesGameNumber > bestOf) {
-        tiebreakWinner ??= winner;
-      } else if (sameParticipant(winner, white)) {
-        whiteWins += 1;
-      } else if (sameParticipant(winner, black)) {
-        blackWins += 1;
-      }
-    }
-
+    const { whiteWins, blackWins, tiebreakWinner } = seriesScore(orderedGames, currentGame, bestOf);
     const decidingGame = orderedGames.find(
       (game) => !!game.advancedPlayerName || !!game.advancedParticipantId,
     );
     const isComplete = !activeGame && isFinished(lastGame);
-    const hasBye =
-      isFinished(firstGame) && (isEmptySide(whiteOf(firstGame)) || isEmptySide(blackOf(firstGame)));
+    const hasBye = isByeGame(firstGame);
 
     const card: SeriesCard = {
       id: firstGame.seriesId || firstGame.id,
@@ -468,6 +450,7 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
       stateLabel: '',
       stateTone: 'pending',
       detailLabel: '',
+      lastNotation: lastNotation(currentGame.pgn),
     };
     return { ...card, ...this.describeSeriesState(card, hasBye) };
   }
@@ -558,4 +541,15 @@ export class BracketDisplay implements AfterViewInit, OnDestroy {
     }
     return null;
   }
+}
+
+// Tournament snapshots contain the game's plain numbered movetext but omit individual move rows.
+function lastNotation(pgn: string | null): string | null {
+  const last = pgn
+    ?.trim()
+    .replace(/(?:^|\s)(?:1-0|0-1|1\/2-1\/2|\*)$/, '')
+    .trimEnd()
+    .match(/(?:^|\s)(\d+)\.\s+(\S+)(?:\s+(\S+))?$/);
+  if (!last) return null;
+  return last[3] ? last[1] + '…' + last[3] : last[1] + '. ' + last[2];
 }

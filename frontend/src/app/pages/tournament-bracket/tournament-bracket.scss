@@ -3,21 +3,22 @@
 .bracket-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--app-space-2);
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
 }
 
 .header-v2 {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 14px 20px;
-  border-radius: 14px;
-  background: var(--app-surface-bg);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 20%, transparent);
-  border-left: var(--app-hero-bar-width) solid var(--app-hero-bar);
-  backdrop-filter: blur(10px);
+  justify-content: space-between;
+  gap: var(--app-space-4);
 
   .header-left {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -29,22 +30,13 @@
     align-items: center;
     gap: 10px;
 
-    .tournament-icon {
-      font-size: 1.6rem;
-      width: 1.6rem;
-      height: 1.6rem;
-      color: var(--mat-sys-primary);
-    }
-
-    h2 {
+    h1 {
       margin: 0;
       // Long or unbroken titles wrap inside the header instead of running under the actions.
       min-width: 0;
       overflow-wrap: anywhere;
-      font-size: 1.6rem;
+      font-size: var(--mat-sys-headline-medium-size);
       font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
   }
 
@@ -131,12 +123,16 @@
 
   .header-right {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
     justify-content: flex-end;
     align-items: center;
-    gap: 20px;
+    gap: var(--app-space-4);
 
     .quick-cost {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      font: inherit;
       text-align: right;
       display: flex;
       flex-direction: column;
@@ -150,7 +146,7 @@
       }
 
       .value {
-        font-size: 1.4rem;
+        font-size: var(--mat-sys-title-medium-size);
         font-weight: 800;
         color: var(--mat-sys-primary);
       }
@@ -159,24 +155,6 @@
 }
 
 .cost-panel {
-  border-radius: 12px !important;
-  background: color-mix(in srgb, var(--mat-sys-surface-container) 40%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 15%, transparent) !important;
-  box-shadow: none !important;
-
-  mat-expansion-panel-header {
-    height: 48px !important;
-    font-weight: 700;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-
-    mat-icon {
-      margin-right: 8px;
-      color: var(--mat-sys-primary);
-    }
-  }
-
   .cost-details-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -355,17 +333,83 @@
   overflow-wrap: anywhere;
 }
 
-.auto-run-panel {
-  mat-card-content {
-    display: grid;
-    gap: var(--app-space-2);
-    padding: var(--app-space-2) var(--app-space-4);
-
-    p {
-      margin: 0;
+.sections,
+.spend-title,
+.auto-run-panel:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-3);
+}
+.sections {
+  border-bottom: 1px solid var(--app-divider);
+  button {
+    background: transparent;
+    border: 0;
+    height: var(--app-board-control-size);
+    font: var(--mat-sys-title-small);
+    padding-inline: var(--app-space-2);
+    color: var(--mat-sys-on-surface-variant);
+    cursor: pointer;
+    &:hover {
+      background: var(--app-row-hover);
+    }
+    &[aria-pressed='true'] {
+      color: var(--mat-sys-primary);
+      box-shadow: inset 0 calc(-1 * var(--app-rule-width)) currentColor;
     }
   }
-
+}
+.quick-cost small {
+  font-size: var(--app-text-secondary-size);
+  color: var(--mat-sys-on-surface-variant);
+}
+.budget-meter {
+  height: var(--app-space-1);
+  background: var(--app-divider);
+  span {
+    display: block;
+    height: 100%;
+    background: var(--mat-sys-primary);
+  }
+}
+.game-table {
+  overflow: auto;
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  td,
+  th {
+    padding: var(--app-space-2);
+    overflow-wrap: anywhere;
+  }
+}
+.attention {
+  color: var(--app-warning-text);
+  background: var(--app-warning-fill);
+  padding: var(--app-space-1) var(--app-space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.run-hint {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--app-text-secondary-size);
+}
+.auto-run-panel {
+  .run-summary {
+    flex: 1;
+  }
+  .run-status {
+    flex: 1;
+    min-width: 50%;
+    font-size: var(--mat-sys-body-medium-size);
+  }
+  .run-controls,
+  .attention[role='status'] {
+    flex-basis: 100%;
+  }
   .run-summary,
   .run-controls,
   .run-save-controls {
@@ -403,9 +447,49 @@
       @include mat.form-field-density(-4);
     }
   }
+}
 
-  .run-hint {
+.settings,
+.cost-panel,
+.bracket-page section:has(.participant-seeds) {
+  padding: var(--app-space-4);
+  border: var(--app-surface-border);
+  border-radius: var(--app-space-3);
+  background: var(--app-card-bg);
+}
+.settings {
+  .run-controls:last-child {
+    border-top: 1px solid var(--app-divider);
+    padding-top: var(--app-space-4);
+  }
+  .cancel-tournament {
+    margin-left: auto;
+    color: var(--mat-sys-error);
+  }
+}
+
+.header-v2 {
+  padding-block: var(--app-space-2);
+  .auto-run-panel {
+    max-width: 55%;
+  }
+  .attention-count {
+    display: block;
+    font-weight: 400;
     color: var(--mat-sys-on-surface-variant);
-    font-size: var(--app-text-secondary-size);
+  }
+  .attention-count.attention {
+    font-weight: 650;
+    color: var(--app-warning-text);
+  }
+  .run-status {
+    max-width: 16rem;
+    overflow-wrap: anywhere;
+  }
+  .run-summary {
+    flex: 1 1 auto;
+  }
+  .run-actions {
+    margin-left: auto;
   }
 }

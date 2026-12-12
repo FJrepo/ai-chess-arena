@@ -1,8 +1,7 @@
 <div class="chessboard-container">
   <div class="board">
     @for (row of squares(); track $index; let ri = $index) {
-      <div class="rank-label">{{ rankLabels()[ri] }}</div>
-      @for (sq of row; track $index) {
+      @for (sq of row; track $index; let ci = $index) {
         <div
           class="square"
           [class.light]="sq.isLight"
@@ -17,6 +16,12 @@
           (dragleave)="onDragLeave(sq)"
           (drop)="onDrop($event, sq)"
         >
+          @if (ci === 0) {
+            <span class="rank-label">{{ rankLabels()[ri] }}</span>
+          }
+          @if (ri === 7) {
+            <span class="file-label">{{ fileLabels()[ci] }}</span>
+          }
           @if (sq.pieceCode) {
             <img
               class="piece"
@@ -29,10 +34,6 @@
           }
         </div>
       }
-    }
-    <div class="file-labels-spacer"></div>
-    @for (f of fileLabels(); track $index) {
-      <div class="file-label">{{ f }}</div>
     }
   </div>
 </div>

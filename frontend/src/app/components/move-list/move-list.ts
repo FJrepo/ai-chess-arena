@@ -13,6 +13,8 @@ import {
   OnDestroy,
   SimpleChanges,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { ReplayHistory } from '../../utils/replay';
 import { Move } from '../../models/tournament.model';
 import {
   QualityBadge,
@@ -31,7 +33,8 @@ interface MovePair {
 
 @Component({
   selector: 'app-move-list',
-  host: { '[class.compact]': 'compact' },
+  imports: [MatIconModule],
+  host: { '[class.compact]': 'compact', '[class.scored]': 'history?.hasScores' },
   templateUrl: './move-list.html',
   styleUrl: './move-list.scss',
 })
@@ -41,6 +44,10 @@ export class MoveListComponent implements AfterViewInit, AfterViewChecked, OnCha
   }
   @Input() currentIndex = -1;
   @Input() compact = false;
+  @Input() history?: ReplayHistory;
+  @Input() messages: ReadonlySet<number> = new Set();
+  @Input() hovered: number | null = null;
+  @Output() preview = new EventEmitter<number | null>();
   @Output() moveSelected = new EventEmitter<number>();
   @ViewChild('scrollContainer') scrollContainer?: ElementRef<HTMLElement>;
 
@@ -57,15 +64,24 @@ export class MoveListComponent implements AfterViewInit, AfterViewChecked, OnCha
     const moves = this._moves();
     const pairs: MovePair[] = [];
 
-    for (let i = 0; i < moves.length; i += 2) {
-      pairs.push({
-        number: moves[i].moveNumber,
-        white: moves[i] || null,
-        black: moves[i + 1] || null,
-        whiteIdx: i,
-        blackIdx: i + 1,
-      });
+    // Legacy duplicate rows and partial histories must stay in the correct side's column.
+    for (const [index, move] of moves.entries()) {
+      const previous = pairs.at(-1);
+      if (move.color === 'BLACK' && previous?.number === move.moveNumber && !previous.black) {
+        previous.black = move;
+        previous.blackIdx = index;
+      } else {
+        const white = move.color === 'WHITE';
+        pairs.push({
+          number: move.moveNumber,
+          white: white ? move : null,
+          black: white ? null : move,
+          whiteIdx: white ? index : -1,
+          blackIdx: white ? -1 : index,
+        });
+      }
     }
+
     return pairs;
   });
 
@@ -191,7 +207,7 @@ export class MoveListComponent implements AfterViewInit, AfterViewChecked, OnCha
   }
 
   /** Accessible name: notation as on a scoresheet ("12... cxd4") plus any annotations. */
-  moveLabel(move: Move): string {
+  moveLabel(move: Move, index?: number): string {
     const parts = [`${move.moveNumber}${move.color === 'WHITE' ? '.' : '...'} ${move.san}`];
     if (move.isBook) parts.push('book move');
     const badge = this.badge(move);
@@ -201,6 +217,7 @@ export class MoveListComponent implements AfterViewInit, AfterViewChecked, OnCha
     if (move.retryCount > 0) {
       parts.push(`${move.retryCount} ${move.retryCount === 1 ? 'retry' : 'retries'}`);
     }
+    if (index !== undefined && this.messages.has(index)) parts.push('chat message');
     return parts.join(', ');
   }
 

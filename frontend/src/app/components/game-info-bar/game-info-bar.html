@@ -1,101 +1,112 @@
-<mat-card class="game-info-bar">
-  <div class="summary">
-    <div class="players">
-      <div class="player white-player">
-        <span class="color-dot white-dot" aria-hidden="true"></span>
-        @if (game.whiteModelId) {
-          <app-provider-logo [modelId]="game.whiteModelId" [size]="24" />
-        } @else {
-          <mat-icon>{{ game.whiteControlType === 'STOCKFISH' ? 'smart_toy' : 'person' }}</mat-icon>
-        }
-        <div class="player-meta">
-          <span class="name">{{ game.whitePlayerName }}</span>
-          <span class="model"
-            >{{
-              game.whiteControlType === 'STOCKFISH'
-                ? (game.benchmarkRunId ? 'Target strength ' : 'Target Elo ') + game.stockfishElo
-                : game.whiteModelId || 'Human player'
-            }}
-            @if (sideEffort('WHITE'); as effort) {
-              <span
-                class="effort-tag"
-                title="Reasoning effort this side asks for; sent as the nearest level the model supports"
-                >· effort {{ effort }}</span
-              >
-            }
-          </span>
-          @if (sideQuality('WHITE'); as q) {
-            <span class="quality-summary num" [attr.title]="sideQualityTooltip(q)">
-              <span class="acpl">ACPL {{ q.averageCentipawnLoss }}</span>
-              @for (entry of qualityCounts(q); track entry.glyph) {
+<mat-card
+  class="game-info-bar"
+  [hidden]="
+    !showDetails && !game.result && !(game.status === 'PAUSED' && game.statusDetail) && !retryInfo
+  "
+>
+  @if (showDetails) {
+    <div class="summary">
+      <div class="players">
+        <div class="player white-player">
+          <span class="color-dot white-dot" aria-hidden="true"></span>
+          @if (game.whiteModelId) {
+            <app-provider-logo [modelId]="game.whiteModelId" [size]="24" />
+          } @else {
+            <mat-icon>{{
+              game.whiteControlType === 'STOCKFISH' ? 'smart_toy' : 'person'
+            }}</mat-icon>
+          }
+          <div class="player-meta">
+            <span class="name">{{ game.whitePlayerName }}</span>
+            <span class="model"
+              >{{
+                game.whiteControlType === 'STOCKFISH'
+                  ? (game.benchmarkRunId ? 'Target strength ' : 'Target Elo ') + game.stockfishElo
+                  : game.whiteModelId || 'Human player'
+              }}
+              @if (sideEffort('WHITE'); as effort) {
                 <span
-                  class="quality-count"
-                  [class]="'quality-' + entry.tone"
-                  [class.none]="entry.count === 0"
-                  [attr.aria-label]="entry.label"
-                  >{{ entry.glyph }} {{ entry.count }}</span
+                  class="effort-tag"
+                  title="Reasoning effort this side asks for; sent as the nearest level the model supports"
+                  >· effort {{ effort }}</span
                 >
               }
             </span>
-          }
-        </div>
-      </div>
-      <span class="vs-label">vs</span>
-      <div class="player black-player">
-        <span class="color-dot black-dot" aria-hidden="true"></span>
-        @if (game.blackModelId) {
-          <app-provider-logo [modelId]="game.blackModelId" [size]="24" />
-        } @else {
-          <mat-icon>{{ game.blackControlType === 'STOCKFISH' ? 'smart_toy' : 'person' }}</mat-icon>
-        }
-        <div class="player-meta">
-          <span class="name">{{ game.blackPlayerName }}</span>
-          <span class="model"
-            >{{
-              game.blackControlType === 'STOCKFISH'
-                ? (game.benchmarkRunId ? 'Target strength ' : 'Target Elo ') + game.stockfishElo
-                : game.blackModelId || 'Human player'
-            }}
-            @if (sideEffort('BLACK'); as effort) {
-              <span
-                class="effort-tag"
-                title="Reasoning effort this side asks for; sent as the nearest level the model supports"
-                >· effort {{ effort }}</span
-              >
+            @if (sideQuality('WHITE'); as q) {
+              <span class="quality-summary num" [attr.title]="sideQualityTooltip(q)">
+                <span class="acpl">ACPL {{ q.averageCentipawnLoss }}</span>
+                @for (entry of qualityCounts(q); track entry.glyph) {
+                  <span
+                    class="quality-count"
+                    [class]="'quality-' + entry.tone"
+                    [class.none]="entry.count === 0"
+                    [attr.aria-label]="entry.label"
+                    >{{ entry.glyph }} {{ entry.count }}</span
+                  >
+                }
+              </span>
             }
-          </span>
-          @if (sideQuality('BLACK'); as q) {
-            <span class="quality-summary num" [attr.title]="sideQualityTooltip(q)">
-              <span class="acpl">ACPL {{ q.averageCentipawnLoss }}</span>
-              @for (entry of qualityCounts(q); track entry.glyph) {
+          </div>
+        </div>
+        <span class="vs-label">vs</span>
+        <div class="player black-player">
+          <span class="color-dot black-dot" aria-hidden="true"></span>
+          @if (game.blackModelId) {
+            <app-provider-logo [modelId]="game.blackModelId" [size]="24" />
+          } @else {
+            <mat-icon>{{
+              game.blackControlType === 'STOCKFISH' ? 'smart_toy' : 'person'
+            }}</mat-icon>
+          }
+          <div class="player-meta">
+            <span class="name">{{ game.blackPlayerName }}</span>
+            <span class="model"
+              >{{
+                game.blackControlType === 'STOCKFISH'
+                  ? (game.benchmarkRunId ? 'Target strength ' : 'Target Elo ') + game.stockfishElo
+                  : game.blackModelId || 'Human player'
+              }}
+              @if (sideEffort('BLACK'); as effort) {
                 <span
-                  class="quality-count"
-                  [class]="'quality-' + entry.tone"
-                  [class.none]="entry.count === 0"
-                  [attr.aria-label]="entry.label"
-                  >{{ entry.glyph }} {{ entry.count }}</span
+                  class="effort-tag"
+                  title="Reasoning effort this side asks for; sent as the nearest level the model supports"
+                  >· effort {{ effort }}</span
                 >
               }
             </span>
-          }
+            @if (sideQuality('BLACK'); as q) {
+              <span class="quality-summary num" [attr.title]="sideQualityTooltip(q)">
+                <span class="acpl">ACPL {{ q.averageCentipawnLoss }}</span>
+                @for (entry of qualityCounts(q); track entry.glyph) {
+                  <span
+                    class="quality-count"
+                    [class]="'quality-' + entry.tone"
+                    [class.none]="entry.count === 0"
+                    [attr.aria-label]="entry.label"
+                    >{{ entry.glyph }} {{ entry.count }}</span
+                  >
+                }
+              </span>
+            }
+          </div>
         </div>
       </div>
+      <div class="info">
+        <mat-chip-set>
+          <mat-chip [highlighted]="game.status === 'IN_PROGRESS'">{{
+            statusLabel(game.status)
+          }}</mat-chip>
+        </mat-chip-set>
+        @if (game.whiteModelId || game.blackModelId) {
+          <span>Legal move hints {{ game.legalMoveHints === false ? 'off' : 'on' }}</span>
+        }
+        <span class="cost num" title="Model cost for this game">
+          <mat-icon class="cost-icon" aria-hidden="true">payments</mat-icon>
+          {{ game.totalCostUsd | currency: 'USD' }}
+        </span>
+      </div>
     </div>
-    <div class="info">
-      <mat-chip-set>
-        <mat-chip [highlighted]="game.status === 'IN_PROGRESS'">{{
-          statusLabel(game.status)
-        }}</mat-chip>
-      </mat-chip-set>
-      @if (game.whiteModelId || game.blackModelId) {
-        <span>Legal move hints {{ game.legalMoveHints === false ? 'off' : 'on' }}</span>
-      }
-      <span class="cost num" title="Model cost for this game">
-        <mat-icon class="cost-icon" aria-hidden="true">payments</mat-icon>
-        {{ game.totalCostUsd | currency: 'USD' }}
-      </span>
-    </div>
-  </div>
+  }
   @if (game.result) {
     <div class="result-panel">
       <div class="result-line">

@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Focus mode enlarges the board. Replay pairs a selectable evaluation chart with position-specific chat and a shortcut back to live play.
+- Play through moves automatically, jump to the largest centipawn swing and inspect how a move changed the evaluation. The scoresheet links moves to chat and shows row evaluations.
+- Tournament views include individual games, a larger live final preview and selectable paths through the bracket. Live series show the score entering the game.
+
+### Changed
+
+- Player names, captures and clocks follow the board orientation. Game details hold model information while recovery actions remain visible.
+- Tournament brackets use compact scores for decided single games. Settings groups run limits, rematches and cancellation. Unsaved limits are shown for review before starting or resuming from another view.
+
 ## [2.1.0] - 2026-11-23
 
 **The game, front and centre**: the board sits between the moves and the trash talk, fits your screen, and finished games say how they ended in one line.

@@ -10,7 +10,9 @@ import {
   signal,
 } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-import { BanterLevel, ChatMessage, ChatMode } from '../../models/tournament.model';
+import { BanterLevel, ChatMessage, ChatMode, Move } from '../../models/tournament.model';
+import { ProviderLogoComponent } from '../provider-logo/provider-logo';
+import { moveNotation } from '../../utils/move-order';
 import { plyKey } from '../../utils/move-attempts';
 
 let nextTitleId = 0;
@@ -29,7 +31,7 @@ const CHAT_MODE_LABELS: Record<ChatMode, string> = {
 
 @Component({
   selector: 'app-chat-panel',
-  imports: [MatCardModule],
+  imports: [MatCardModule, ProviderLogoComponent],
   templateUrl: './chat-panel.html',
   styleUrl: './chat-panel.scss',
 })
@@ -38,6 +40,14 @@ export class ChatPanel implements AfterViewChecked {
     this.anchorFocusedLink();
     this._messages.set(value);
   }
+  @Input() moves: Move[] = [];
+  @Input() reviewIndex: number | null = null;
+  @Input() hovered: number | null = null;
+  @Output() preview = new EventEmitter<number | null>();
+  @Output() latest = new EventEmitter<void>();
+  @Input() laterMessages = 0;
+  readonly notation = moveNotation;
+
   @Input() whitePlayerName: string | null = null;
   @Input() blackPlayerName: string | null = null;
   /** The tournament's chat mode; null while unknown or for a game outside a tournament. */

@@ -1,11 +1,22 @@
 <mat-card class="chat-card">
+  <ng-content />
   <mat-card-header>
     <div class="chat-heading">
       <mat-card-title [id]="titleId">Chat</mat-card-title>
-      <span class="chat-meta"
-        >Newest first
-        @if (chatModeLabel(); as label) {
-          <span class="chat-mode-label">· {{ label }}</span>
+      <span class="chat-meta">
+        @if (reviewIndex !== null) {
+          @if (laterMessages) {
+            <button type="button" class="later" (click)="latest.emit()">
+              {{ laterMessages }} later {{ laterMessages === 1 ? 'message' : 'messages' }} →
+            </button>
+          } @else {
+            Replay
+          }
+        } @else {
+          Newest first
+          @if (chatModeLabel(); as label) {
+            <span class="chat-mode-label">· {{ label }}</span>
+          }
         }
       </span>
     </div>
@@ -14,12 +25,21 @@
     <div #scroll class="chat-scroll" tabindex="0" role="region" [attr.aria-labelledby]="titleId">
       @for (row of rows(); track row.key) {
         @let msg = row.msg;
+        @let index = moveIndex(msg);
         <div
           class="chat-message"
+          [class.selected]="index === reviewIndex"
+          [class.latest]="reviewIndex === null && index !== undefined && index === moves.length - 1"
+          [class.linked]="hovered !== null && hovered === index"
+          (pointerenter)="preview.emit(index ?? null)"
+          (pointerleave)="preview.emit(null)"
           [class.white-msg]="msg.senderColor === 'WHITE'"
           [class.black-msg]="msg.senderColor === 'BLACK'"
         >
           <div class="msg-header">
+            @if (msg.senderModel) {
+              <app-provider-logo [modelId]="msg.senderModel" [size]="20" />
+            }
             <span
               class="sender"
               [class.white-sender]="msg.senderColor === 'WHITE'"
@@ -27,7 +47,7 @@
             >
               {{ getPlayerName(msg) }}
             </span>
-            @let index = moveIndex(msg);
+
             @if (index !== undefined) {
               <button
                 type="button"
@@ -38,7 +58,11 @@
                 (keydown)="onLinkKeydown($event)"
                 (click)="selectMove(index, msg, $event)"
               >
-                move {{ msg.moveNumber }}
+                @if (moves[index]; as move) {
+                  {{ notation(move) }}
+                } @else {
+                  move {{ msg.moveNumber }}
+                }
               </button>
             } @else {
               <span class="msg-time">move {{ msg.moveNumber }}</span>
@@ -47,7 +71,9 @@
           <div class="msg-body">{{ msg.message }}</div>
         </div>
       } @empty {
-        <div class="empty-chat">{{ emptyText() }}</div>
+        <div class="empty-chat">
+          {{ reviewIndex === null ? emptyText() : 'No messages through this position.' }}
+        </div>
       }
     </div>
     <span class="cdk-visually-hidden" role="status" aria-live="polite">{{ announcement() }}</span>

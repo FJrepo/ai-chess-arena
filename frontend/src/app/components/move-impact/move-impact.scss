@@ -1,0 +1,45 @@
+:host {
+  display: block;
+  background: var(--app-info-fill);
+  padding: var(--app-space-3) var(--app-space-4);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 42%;
+  flex: none;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-1);
+  flex-wrap: wrap;
+}
+.label {
+  color: var(--app-accent-info);
+}
+h3 {
+  margin: var(--app-space-1) 0 var(--app-space-2);
+  font-size: var(--mat-sys-title-medium-size);
+}
+h3::first-letter {
+  text-transform: uppercase;
+}
+img {
+  background: var(--app-board-light-square);
+  width: var(--app-board-control-size);
+  border-radius: var(--app-space-1);
+}
+.change {
+  margin-top: var(--app-space-1);
+  font-weight: 550;
+}
+button {
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font-size: var(--mat-sys-title-large-size);
+  width: var(--app-row-height);
+  height: var(--app-row-height);
+}

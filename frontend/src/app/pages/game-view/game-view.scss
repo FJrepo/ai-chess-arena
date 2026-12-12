@@ -4,8 +4,9 @@
 
 .view-actions {
   display: flex;
-  gap: 10px;
-  margin-top: var(--app-space-2);
+  gap: var(--app-space-2);
+  min-height: var(--app-board-control-size);
+  font-size: var(--mat-sys-body-medium-size);
   flex-wrap: wrap;
   align-items: center;
 }
@@ -14,7 +15,7 @@
 // its title) instead of adding a row above the board.
 .opening-label {
   flex: 1 1 0;
-  min-width: min(12rem, 100%);
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -49,67 +50,90 @@
   }
 }
 
+.crumb span,
+.player-name {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb span {
+  max-width: min(16vw, 18rem);
+}
+.round-crumb,
+.game-spend {
+  color: var(--mat-sys-on-surface-variant);
+}
+.position-status {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  font-size: var(--app-text-secondary-size);
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+  .state {
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-space-1);
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+  &.reviewing {
+    color: var(--app-accent-info);
+    [role='status'] {
+      padding: var(--app-space-1) var(--app-space-2);
+      background: var(--app-info-fill);
+      border-radius: var(--app-space-1);
+    }
+  }
+  .live-clock {
+    color: var(--mat-sys-on-surface);
+  }
+}
 .move-timer {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container);
+  margin-left: auto;
+  flex: none;
+  gap: var(--app-space-1);
+  padding: var(--app-space-1) var(--app-space-2);
+  border-radius: var(--app-space-2);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   font: var(--mat-sys-label-large);
-
   mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    color: var(--mat-sys-on-surface-variant);
+    font-size: var(--app-space-4);
+    width: var(--app-space-4);
+    height: var(--app-space-4);
+  }
+  &.warning {
+    background: var(--mat-sys-error);
+    color: var(--mat-sys-on-error);
   }
 }
-
-.timer-label {
-  color: var(--mat-sys-on-surface-variant);
+.reviewing .move-timer {
+  background: var(--app-info-fill);
+  color: var(--app-accent-info);
 }
-
-.timer-value {
-  font-size: 0.875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--mat-sys-on-surface);
-}
-
-.move-timer.warning {
-  border-color: var(--app-warning-border);
-  background: var(--app-warning-fill);
-
-  mat-icon,
-  .timer-value {
-    color: var(--app-warning-text);
-  }
-}
-
-.move-timer.waiting-human {
-  border-color: color-mix(in srgb, var(--mat-sys-primary) 50%, transparent);
-  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
-}
-
-// Board size (incl. the rank-label column; the board is square) follows the viewport height so
+// Board size (including coordinates) follows the viewport height so
 // the capture bars, board and controls fit one screen, and is capped by the width the side columns
 // leave.
 .game-layout {
   // Height around the board, at a 16px default font. Above it: the layout's measured top in the
   // page (toolbar, page padding, header with the result line and any open "Last words" or pause
-  // notice, actions row), then White's capture bar and the frame gap. Until it is measured, a
+  // notice, actions row), then the top player row and the frame gap. Until it is measured, a
   // typical header is assumed, with a finished game's one-line result. Below it: the frame gaps,
-  // controls, Black's capture bar and a small margin.
+  // controls, the bottom player row and a small margin.
   --board-layout-top-fallback: 230px;
   --board-chrome-above: calc(
-    var(--game-layout-top, var(--board-layout-top-fallback)) + 34px + var(--app-space-2)
+    var(--game-layout-top, var(--board-layout-top-fallback)) + var(--app-row-height) +
+      var(--app-space-1)
   );
-  --board-chrome-below: 98px;
+  --board-chrome-below: calc(
+    var(--app-row-height) + var(--app-board-control-size) + var(--app-space-4)
+  );
   --board-chrome-v: calc(var(--board-chrome-above) + var(--board-chrome-below));
   --board-max: 680px;
-  // Moves | Feed column minimum: two full notation cells (see the move list's --move-cell-min).
+  // Reserve room for the move number, both sides and the evaluation.
   --record-col-min: var(--app-game-record-min-width);
   --chat-col-min: var(--app-game-chat-min-width);
   // Width needed next to the board: both side columns at their minimum, the evaluation bar and its
@@ -135,7 +159,7 @@
   // the Moves | Feed box left of the board.
   grid-template-areas: 'record board chat';
   gap: var(--app-space-4);
-  margin-top: var(--app-space-2);
+  margin-top: var(--app-space-1);
   align-items: stretch;
 
   // The result line: one control high plus the header gap.
@@ -171,7 +195,11 @@
   height: 100%;
 
   mat-card-header {
-    padding-bottom: var(--app-space-2);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: var(--app-space-1) var(--app-space-3);
+    border-bottom: 1px solid var(--app-divider);
   }
 
   mat-card-content {
@@ -183,16 +211,25 @@
   }
 
   app-move-list {
-    flex: 0 1 auto;
+    margin-inline: calc(-1 * var(--app-space-2));
+    flex: 1 1 auto;
   }
 }
 
-// The selected view gets the primary fill and Material's check, so it does not rely on a tint.
+// Keep the Material keyboard group and check while aligning its active rule with navigation.
 .record-toggle {
   --mat-button-toggle-height: var(--app-segmented-height);
-  --mat-button-toggle-selected-state-background-color: var(--app-segmented-selected-bg);
-  --mat-button-toggle-selected-state-text-color: var(--app-segmented-selected-text);
-  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--app-segmented-selected-text);
+  --mat-button-toggle-shape: 0;
+  --mat-button-toggle-divider-color: transparent;
+  --mat-button-toggle-selected-state-background-color: transparent;
+  --mat-button-toggle-selected-state-text-color: var(--mat-sys-on-surface);
+  --mat-button-toggle-label-text-size: var(--mat-sys-title-medium-size);
+  --mat-button-toggle-label-text-font: var(--app-font-heading);
+  --mat-pseudo-checkbox-minimal-selected-checkmark-color: var(--mat-sys-primary);
+  .mat-button-toggle-checked {
+    box-shadow: inset 0 calc(-1 * var(--app-rule-width)) var(--mat-sys-primary);
+    --mat-button-toggle-label-text-weight: 750;
+  }
 }
 
 // The list fades at its edges so a cut-off entry reads as "scroll for more"; the padding keeps
@@ -329,7 +366,7 @@
 .board-frame {
   width: max-content;
   display: grid;
-  gap: 8px;
+  gap: var(--app-space-1);
 }
 
 .board-container {
@@ -385,21 +422,30 @@ app-advantage-bar {
   display: flex;
   align-items: center;
   gap: var(--app-space-2);
-  min-height: 34px;
-  padding: var(--app-space-half) 6px var(--app-space-half) 12px;
-  border-radius: 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  min-height: var(--app-row-height);
   min-width: 0;
+  .player-name {
+    font-family: var(--app-font-heading);
+    font-size: var(--mat-sys-title-medium-size);
+    font-weight: 750;
+    min-width: 0;
+  }
 }
-
-.capture-label {
-  flex: 0 0 auto;
-  font: var(--mat-sys-label-large);
-  color: var(--mat-sys-on-surface-variant);
+.side-dot {
+  width: var(--app-space-3);
+  height: var(--app-space-3);
+  flex: none;
+  border: var(--app-rule-width) solid var(--mat-sys-outline);
+  border-radius: 50%;
+  background: var(--app-piece-white);
 }
-
+.black .side-dot {
+  background: var(--app-piece-black);
+}
 .capture-pieces {
+  // Shrink the name first so a long display name cannot move the replay controls.
+  flex: none;
+  max-width: 45%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -416,8 +462,8 @@ app-advantage-bar {
 }
 
 .captured-piece {
-  width: 24px;
-  height: 24px;
+  width: var(--app-capture-size);
+  height: var(--app-capture-size);
   object-fit: contain;
   user-select: none;
 }
@@ -433,7 +479,6 @@ app-advantage-bar {
 }
 
 .material-edge {
-  margin-left: auto;
   padding-right: 6px;
   font-size: var(--mat-sys-label-large-size);
   font-weight: var(--mat-sys-label-large-weight);
@@ -485,8 +530,10 @@ app-advantage-bar {
 
 .board-controls {
   display: flex;
+  contain: inline-size;
+  flex-wrap: wrap;
   align-items: center;
-  --mat-icon-button-state-layer-size: var(--app-board-control-size);
+  --mat-icon-button-state-layer-size: var(--app-game-control-size);
   --mat-icon-button-touch-target-display: none;
   justify-content: center;
   gap: 0;
@@ -586,4 +633,83 @@ app-advantage-bar {
   .chat-column app-chat-panel {
     --chat-panel-max-height: var(--app-game-chat-stacked-max-height);
   }
+}
+
+.game-layout.focused {
+  grid-template-areas: 'board';
+  grid-template-columns: max-content;
+  justify-content: center;
+  --board-max: var(--app-game-board-limit);
+  --board-side-reserve: calc(64px + 3.5rem);
+  .record-column,
+  .chat-column {
+    display: none;
+  }
+}
+
+.series-standing,
+.shown-move {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.series-standing {
+  max-width: 18vw;
+  border-left: 1px solid var(--app-divider);
+  padding-left: var(--app-space-3);
+  color: var(--mat-sys-on-surface-variant);
+}
+.state.live {
+  color: var(--mat-sys-primary);
+  background: var(--app-success-fill);
+}
+.side-label,
+.move-count {
+  font-size: var(--app-text-secondary-size);
+  color: var(--mat-sys-on-surface-variant);
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-1);
+}
+.move-count {
+  margin-left: auto;
+}
+.timer-value {
+  font-size: var(--mat-sys-title-medium-size);
+}
+.board-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.shown-move {
+  font-size: var(--app-text-secondary-size);
+}
+.transport,
+.board-tools {
+  display: flex;
+}
+.board-tools {
+  justify-self: end;
+}
+.transport {
+  border: 1px solid var(--app-divider);
+  border-radius: var(--app-space-2);
+  background: var(--app-card-bg);
+}
+.playback {
+  color: var(--mat-sys-primary);
+  background: var(--app-table-zebra);
+}
+.practice-trigger {
+  justify-self: start;
+  width: 100%;
+  max-width: max-content;
+  min-width: 0;
+  height: var(--app-game-control-size);
+  padding-inline: var(--app-space-1);
+  white-space: normal;
+  line-height: 1.15;
+}
+.timeline-event.linked {
+  background: var(--app-info-fill);
 }
