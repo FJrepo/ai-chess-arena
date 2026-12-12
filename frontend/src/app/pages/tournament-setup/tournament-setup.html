@@ -727,14 +727,7 @@
                   <span class="when-closed">Show full system rules</span>
                   <span class="when-open">Hide full system rules</span>
                 </summary>
-                <mat-form-field
-                  appearance="outline"
-                  floatLabel="always"
-                  class="full-width rules-field"
-                >
-                  <mat-label>System Rules (read-only)</mat-label>
-                  <textarea matInput [ngModel]="systemRulesTemplate" rows="3" readonly></textarea>
-                </mat-form-field>
+                <pre class="rules-full">{{ systemRulesTemplate }}</pre>
               </details>
             </section>
 

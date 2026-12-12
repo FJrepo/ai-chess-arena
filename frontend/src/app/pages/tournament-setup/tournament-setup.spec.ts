@@ -2241,6 +2241,10 @@ describe('TournamentSetup', () => {
     expect(fullRules.open).toBe(false);
     fullRules.querySelector<HTMLElement>('summary')!.click();
     expect(fullRules.open).toBe(true);
+    expect(fullRules.querySelector('pre.rules-full')?.textContent).toBe(
+      component.systemRulesTemplate,
+    );
+    expect(fullRules.querySelector('textarea')).toBeNull();
     const shared = details.querySelector<HTMLTextAreaElement>('textarea:not([readonly])')!;
     expect(shared.rows).toBe(3);
     shared.value = 'Prefer active play.';

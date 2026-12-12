@@ -348,7 +348,10 @@ tbody td:nth-child(3) {
 }
 td:last-child {
   width: 1%;
-  padding-block: 0;
+  // Keep the cell padding so the larger Material touch target fits inside the row.
+  .card-menu-trigger {
+    display: block;
+  }
 }
 .num:is(td, th) {
   text-align: right;

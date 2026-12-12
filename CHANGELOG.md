@@ -20,6 +20,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Player names, captures and clocks follow the board orientation. Game details hold model information while recovery actions remain visible.
 - Tournament brackets use compact scores for decided single games. Settings groups run limits, rematches and cancellation. Unsaved limits are shown for review before starting or resuming from another view.
 
+### Fixed
+
+- Tournament history no longer shows a vertical scrollbar for the last row’s menu. Expanded system rules now fit their content and scroll with the page.
+
 ## [2.1.0] - 2026-11-23
 
 **The game, front and centre**: the board sits between the moves and the trash talk, fits your screen, and finished games say how they ended in one line.
