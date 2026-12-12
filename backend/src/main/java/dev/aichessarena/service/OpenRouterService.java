@@ -481,7 +481,9 @@ public class OpenRouterService {
                             : "OpenRouter reported an error inside the answer: " + abbreviate(providerMessage),
                     elapsed, responseBody), responseBody).withDeliveryUncertain();
         }
-        String content = message.path("content").asString(null);
+        // Preserve the distinction between an unparseable structured answer and an absent answer.
+        JsonNode contentNode = message.path("content");
+        String content = contentNode.isContainer() ? "" : contentNode.asString(null);
         return new LlmResponse(content, 0, 0, null, elapsed, responseBody, false, null,
                 ProviderOutcome.OK, 200, finishReason, null).withUsage(json.path("usage"));
     }
@@ -1252,7 +1254,7 @@ public class OpenRouterService {
         JsonNode parameters = modelNode.path("supported_parameters");
         if (parameters.isArray()) {
             for (JsonNode parameter : parameters) {
-                if ("reasoning".equals(parameter.asString())) {
+                if ("reasoning".equals(parameter.stringValue(null))) {
                     return true;
                 }
             }
@@ -1295,7 +1297,7 @@ public class OpenRouterService {
         JsonNode outputModalities = architecture.get("output_modalities");
         if (outputModalities != null && outputModalities.isArray()) {
             for (JsonNode modalityNode : outputModalities) {
-                if ("text".equalsIgnoreCase(modalityNode.asString())) {
+                if ("text".equalsIgnoreCase(modalityNode.stringValue(null))) {
                     return true;
                 }
             }

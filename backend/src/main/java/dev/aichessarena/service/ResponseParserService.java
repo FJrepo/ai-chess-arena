@@ -72,20 +72,17 @@ public class ResponseParserService {
             if (node == null || !node.isObject()) {
                 return null;
             }
-            // "message": null means no message (asString() would turn it into the text "null").
-            String message = node.hasNonNull("message") ? node.get("message").asString() : null;
+            // Non-scalar chat must not hide a valid move or resignation.
+            String message = node.hasNonNull("message") ? node.get("message").asString("") : null;
+            JsonNode proposal = node.path("move");
+            String move = proposal.asString("").trim();
             if (isResignation(node.get("resign"))) {
-                // "move" may be omitted when resigning; one sent along is kept so the caller can play it when
-                // resigning is not allowed (an allowed resignation ignores it).
-                String move = node.hasNonNull("move") ? node.get("move").asString().trim() : null;
-                return new ParseResult(move == null || move.isBlank() ? null : move, message, "JSON", true);
+                // A move sent with a resignation can be played when resigning is disallowed.
+                return new ParseResult(move.isBlank() ? null : move, message, "JSON", true);
             }
-            if (node.has("move")) {
-                String move = node.get("move").asString();
-                if (move != null && !move.isBlank()) {
-                    return new ParseResult(move.trim(), message, "JSON");
-                }
-            }
+            // Preserve the illegal proposal for explicit null. Falling back to plain text could play a move from chat.
+            if (proposal.isNull()) return new ParseResult("null", message, "JSON");
+            if (!move.isBlank()) return new ParseResult(move, message, "JSON");
             return null;
         } catch (Exception e) {
             return null;

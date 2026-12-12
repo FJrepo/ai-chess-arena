@@ -29,6 +29,30 @@ class ResponseParserServiceTest {
         assertNull(result.message());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"text\":\"e4\"}", "[\"e4\"]"})
+    void structuredFieldsCannotOverrideAResignationOrAValidMove(String field) {
+        var resignation = parser.parse("{\"resign\":true,\"message\":" + field + "}");
+        assertTrue(resignation.resign());
+        assertNull(resignation.move());
+        assertEquals("", resignation.message());
+
+        var noMove = parser.parse("{\"resign\":true,\"move\":" + field + "}");
+        assertTrue(noMove.resign());
+        assertNull(noMove.move());
+
+        var move = parser.parse("{\"message\":" + field + ",\"move\":\"Nf3\"}");
+        assertEquals("Nf3", move.move());
+        assertEquals("JSON", move.parseMethod());
+    }
+
+    @Test
+    void explicitNullMoveStaysAnIllegalProposalInsteadOfPlayingAMoveFromChat() {
+        var answer = parser.parse("{\"move\":null,\"message\":\"Try e4\"}");
+        assertEquals("null", answer.move());
+        assertEquals("JSON", answer.parseMethod());
+    }
+
     @Test
     void aLaterMoveDoesNotOverrideTheFirstCompleteResignation() {
         var result = parser.parse("""

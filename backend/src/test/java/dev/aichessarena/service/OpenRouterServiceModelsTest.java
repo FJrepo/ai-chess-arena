@@ -217,7 +217,8 @@ class OpenRouterServiceModelsTest {
                   {"id": "example/all-levels", "reasoning": {"supported_efforts": null}},
                   {"id": "example/mandatory", "reasoning": {"mandatory": true, "supported_efforts": null}},
                   {"id": "example/missing-levels", "reasoning": {"mandatory": true}},
-                  {"id": "example/missing-reasoning", "supported_parameters": ["reasoning"]},
+                  {"id": "example/missing-reasoning", "supported_parameters": [null, {}, "reasoning"],
+                   "architecture": {"output_modalities": [[], "text"]}},
                   {"id": "example/null-reasoning", "reasoning": null},
                   {"id": "example/empty-levels", "reasoning": {"supported_efforts": []}}
                 ]}

@@ -100,6 +100,20 @@ class OpenRouterServiceChatTest {
     }
 
     @Test
+    void structuredModelContentStaysAnUnparseableAnswerWithItsUsage() throws IOException {
+        for (String content : List.of("[]", "{\"text\":\"e4\"}")) {
+            stopServer();
+            var response = chat(serviceAnswering(200, """
+                    {"choices":[{"message":{"content":%s}}],"usage":{"cost":0.002,"completion_tokens":3}}
+                    """.formatted(content)));
+            assertEquals(ProviderOutcome.OK, response.outcome());
+            assertEquals("", response.content());
+            assertEquals(0.002, response.costUsd());
+            assertEquals(3, response.completionTokens());
+        }
+    }
+
+    @Test
     void emptyModelContentStaysTheModelsFault() throws IOException {
         OpenRouterService service = serviceAnswering(200, "{\"choices\":[{\"message\":{\"content\":null}}]}");
 
