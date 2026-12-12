@@ -1,6 +1,6 @@
 package dev.aichessarena.dto;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Test shorthand for {@link CreateTournamentRequest}: every field not given is omitted (null). */
 public final class TournamentRequests {

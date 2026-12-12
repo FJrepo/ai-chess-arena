@@ -1,12 +1,11 @@
 package dev.aichessarena.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.Game.GameStatus;
+import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.Timestamps;
-import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.Tournament.AutoRunStatus;
 import dev.aichessarena.entity.Tournament.TournamentStatus;
+import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.TournamentParticipant.ControlType;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.TournamentRepository;
@@ -21,6 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
 
 /** All decisions and writes are serialized by the tournament row lock, including manual starts. */
 @ApplicationScoped
@@ -56,7 +56,7 @@ public class TournamentAutoRunService {
         if (body == null || !body.isObject()) {
             throw new IllegalArgumentException("Request body must be a JSON object");
         }
-        body.fieldNames().forEachRemaining(field -> {
+        body.propertyNames().forEach(field -> {
             if (!Set.of("maxConcurrentGames", "budgetUsd").contains(field)) {
                 throw new IllegalArgumentException("Unknown run setting: " + field);
             }
@@ -76,9 +76,9 @@ public class TournamentAutoRunService {
                 BigDecimal budget;
                 if (value.isNumber()) {
                     budget = value.decimalValue();
-                } else if (allowExactBudget && value.isTextual()
-                        && value.asText().matches("[0-9]{1,17}(\\.[0-9]{1,2})?")) {
-                    budget = new BigDecimal(value.asText());
+                } else if (allowExactBudget && value.isString()
+                        && value.asString().matches("[0-9]{1,17}(\\.[0-9]{1,2})?")) {
+                    budget = new BigDecimal(value.asString());
                 } else {
                     throw new IllegalArgumentException(allowExactBudget
                             ? "budgetUsd must be a number, an exact decimal string or null"

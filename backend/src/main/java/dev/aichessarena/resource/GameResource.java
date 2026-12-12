@@ -1,6 +1,6 @@
 package dev.aichessarena.resource;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import dev.aichessarena.dto.*;
 import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.TournamentParticipant;
@@ -110,7 +110,7 @@ public class GameResource {
 
     private static UUID optionalUuid(JsonNode body, String field) {
         if (!body.hasNonNull(field)) return null;
-        String value = body.get(field).textValue();
+        String value = body.get(field).stringValue(null);
         if (value == null) throw new IllegalArgumentException(field + " must be a UUID");
         return UUID.fromString(value);
     }
@@ -123,7 +123,7 @@ public class GameResource {
     }
 
     private static String practiceSide(JsonNode body) {
-        String side = body.path("side").textValue();
+        String side = body.path("side").stringValue(null);
         if (!"WHITE".equals(side) && !"BLACK".equals(side)) {
             throw new IllegalArgumentException("Side must be WHITE or BLACK");
         }

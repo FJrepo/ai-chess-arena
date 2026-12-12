@@ -118,9 +118,11 @@ class BenchmarkRunIT {
         });
     }
 
-    @Test
-    void requiresAClientRequestUuid() {
-        var response = given().contentType("application/json").body(REQUEST).post("/api/benchmarks");
+    @ParameterizedTest
+    @ValueSource(strings = {"", "null", "17", "{}", "[]"})
+    void requiresAClientRequestUuid(String value) {
+        String body = value.isEmpty() ? REQUEST : "{\"clientRequestId\":" + value + "," + REQUEST.substring(1);
+        var response = given().contentType("application/json").body(body).post("/api/benchmarks");
         if (response.statusCode() == 201) benchmarks.add(UUID.fromString(response.path("run.id")));
         response.then().statusCode(400);
     }
@@ -687,9 +689,10 @@ class BenchmarkRunIT {
         UUID id = create(REQUEST.replace("fixture/ladder", alias));
         UUID gameId = gameIds(id).getFirst();
         for (String resolved : List.of("fixture/ladder-v1", "fixture/ladder-v2", "fixture/ladder-v2", alias)) {
+            String suffix = resolved.endsWith("-v1") ? " trailing data" : "";
             attempts.record(new MoveAttemptService.AttemptRecord(gameId, 12, "WHITE", 1, alias,
                     Outcome.DISCARDED, "e4", null, new OpenRouterService.LlmResponse("e4", 10, 3, null, 1,
-                    "{\"model\":\"" + resolved + "\"}", false, null)));
+                    "{\"model\":\"" + resolved + "\"}" + suffix, false, null)));
         }
         given().get("/api/benchmarks/{id}", id).then().statusCode(200)
                 .body("models[0].modelId", equalTo(alias))

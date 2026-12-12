@@ -18,6 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- The backend now runs on Quarkus 4.0.2 and Jackson 3. Existing database records and query parameter formats remain supported.
 - Practice puts the active game beside the local game controls and lets you filter recent games. System groups status, settings and troubleshooting by service.
 - Tournaments puts live games and paused spend checks above a searchable table of results and recorded costs. Open a game, bracket or rematch from the list.
 - Tournament setup keeps the lineup and rough estimate beside model selection and rules. Add the same model again to compare settings and edit individual players before creating the bracket.

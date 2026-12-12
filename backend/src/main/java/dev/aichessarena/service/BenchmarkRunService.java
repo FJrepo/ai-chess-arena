@@ -1,20 +1,19 @@
 package dev.aichessarena.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.aichessarena.dto.BenchmarkRunDto;
 import dev.aichessarena.dto.BenchmarkRunDto.Status;
 import dev.aichessarena.dto.BenchmarkRunDto.Summary;
-import dev.aichessarena.entity.BenchmarkDefinition;
+import dev.aichessarena.dto.BenchmarkRunDto;
 import dev.aichessarena.entity.BenchmarkDefinition.Opening;
 import dev.aichessarena.entity.BenchmarkDefinition.Rerun;
+import dev.aichessarena.entity.BenchmarkDefinition;
 import dev.aichessarena.entity.ChatMode;
 import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.ReasoningEffort;
 import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.TournamentParticipant;
 import dev.aichessarena.repository.GameRepository;
-import dev.aichessarena.repository.MoveAttemptRepository;
 import dev.aichessarena.repository.MoveAttemptRepository.ResolvedModel;
+import dev.aichessarena.repository.MoveAttemptRepository;
 import dev.aichessarena.repository.TournamentRepository;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -34,6 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import tools.jackson.databind.JsonNode;
 
 @ApplicationScoped
 public class BenchmarkRunService {
@@ -61,7 +61,7 @@ public class BenchmarkRunService {
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public Creation create(JsonNode body) {
         if (body == null || !body.isObject()) throw new IllegalArgumentException("Request body must be a JSON object");
-        body.fieldNames().forEachRemaining(field -> {
+        body.propertyNames().forEach(field -> {
             if (!CREATE_FIELDS.contains(field)) throw new IllegalArgumentException("Unknown benchmark setting: " + field);
         });
 
@@ -96,7 +96,7 @@ public class BenchmarkRunService {
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public Creation rerun(UUID baseId, JsonNode body) {
         if (body == null || !body.isObject()) throw new IllegalArgumentException("Request body must be a JSON object");
-        body.fieldNames().forEachRemaining(field -> {
+        body.propertyNames().forEach(field -> {
             if (!Set.of("clientRequestId", "change", "expectedRunSettings").contains(field)) {
                 throw new IllegalArgumentException("Unknown rerun setting: " + field);
             }
@@ -174,18 +174,18 @@ public class BenchmarkRunService {
             throw new IllegalArgumentException("change must be an object containing zero or one setting");
         }
         if (change.isEmpty()) return new Rerun(baseId, null, null, null);
-        String field = change.fieldNames().next();
+        String field = change.propertyNames().iterator().next();
         JsonNode value = change.get(field);
         return switch (field) {
             case "modelId" -> {
                 if (!value.isObject() || value.size() != 2 || !validModelId(value.path("from")) || !validModelId(value.path("to"))) {
                     throw new IllegalArgumentException("modelId must specify from and to as provider/model IDs");
                 }
-                yield new Rerun(baseId, field, value.get("from").textValue(), value.get("to").textValue());
+                yield new Rerun(baseId, field, value.get("from").stringValue(), value.get("to").stringValue());
             }
             case "legalMoveHints" -> {
                 if (!value.isBoolean()) throw new IllegalArgumentException("legalMoveHints must be true or false");
-                yield new Rerun(baseId, field, null, value.asText());
+                yield new Rerun(baseId, field, null, value.asString());
             }
             case "reasoningEffort" -> new Rerun(baseId, field, null, effortValue(effort(change)));
             case "chatMode" -> new Rerun(baseId, field, null, chatMode(change).name());
@@ -236,7 +236,7 @@ public class BenchmarkRunService {
     }
 
     private static UUID requestId(JsonNode body) {
-        String value = body.path("clientRequestId").textValue();
+        String value = body.path("clientRequestId").stringValue(null);
         if (value == null || !REQUEST_ID.matcher(value).matches()) {
             throw new IllegalArgumentException("clientRequestId must be a UUID");
         }
@@ -460,22 +460,22 @@ public class BenchmarkRunService {
             if (!validModelId(model)) {
                 throw new IllegalArgumentException("Each model ID must be a provider/model identifier");
             }
-            ids.add(model.textValue());
+            ids.add(model.stringValue());
         }
         if (new HashSet<>(ids).size() != ids.size()) throw new IllegalArgumentException("Model IDs must be distinct");
         return List.copyOf(ids);
     }
 
     private static boolean validModelId(JsonNode model) {
-        return model.isTextual() && model.textValue().length() <= 255
-                && model.textValue().matches("~?[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+");
+        return model.isString() && model.stringValue().length() <= 255
+                && model.stringValue().matches("~?[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+");
     }
 
     private static String requiredText(JsonNode body, String field, int maxLength) {
         JsonNode node = body.path(field);
-        if (!node.isTextual() || node.textValue().isBlank() || node.textValue().strip().length() > maxLength) {
+        if (!node.isString() || node.stringValue().isBlank() || node.stringValue().strip().length() > maxLength) {
             throw new IllegalArgumentException(field + " must be text of 1 to " + maxLength + " characters");
         }
-        return node.textValue().strip();
+        return node.stringValue().strip();
     }
 }

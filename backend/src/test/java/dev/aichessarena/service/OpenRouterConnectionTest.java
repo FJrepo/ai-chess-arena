@@ -2,7 +2,6 @@ package dev.aichessarena.service;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
 import jakarta.ws.rs.WebApplicationException;
@@ -23,13 +22,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
 
 class OpenRouterConnectionTest {
     @TempDir Path directory;
     HttpServer server;
     OpenRouterKeyStore keys;
     OpenRouterConnection connection;
-    ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    ObjectMapper mapper = new ObjectMapper();
     String providerKey = "test-provider-key";
     int exchangeStatus = 200;
     int validationStatus = 200;
@@ -81,9 +81,9 @@ class OpenRouterConnectionTest {
         assertTrue(authUrl.startsWith("https://openrouter.ai/auth?"));
         connection.complete(browser, origin, state, "fake-code");
         var request = mapper.readTree(exchange.get());
-        assertEquals("S256", request.path("code_challenge_method").asText());
-        assertEquals("fake-code", request.path("code").asText());
-        assertTrue(authUrl.contains(Pkce.challenge(request.path("code_verifier").asText())));
+        assertEquals("S256", request.path("code_challenge_method").asString());
+        assertEquals("fake-code", request.path("code").asString());
+        assertTrue(authUrl.contains(Pkce.challenge(request.path("code_verifier").asString())));
         assertEquals("Bearer " + providerKey, authorization.get());
         assertEquals(providerKey, keys.key());
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.resolve("openrouter_key"))));

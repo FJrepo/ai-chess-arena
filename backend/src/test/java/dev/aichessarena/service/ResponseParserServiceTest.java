@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.ObjectMapper;
 
 class ResponseParserServiceTest {
 
@@ -27,6 +27,41 @@ class ResponseParserServiceTest {
 
         assertEquals("Nf3", result.move());
         assertNull(result.message());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"text\":\"e4\"}", "[\"e4\"]"})
+    void structuredFieldsCannotOverrideAResignationOrAValidMove(String field) {
+        var resignation = parser.parse("{\"resign\":true,\"message\":" + field + "}");
+        assertTrue(resignation.resign());
+        assertNull(resignation.move());
+        assertEquals("", resignation.message());
+
+        var noMove = parser.parse("{\"resign\":true,\"move\":" + field + "}");
+        assertTrue(noMove.resign());
+        assertNull(noMove.move());
+
+        var move = parser.parse("{\"message\":" + field + ",\"move\":\"Nf3\"}");
+        assertEquals("Nf3", move.move());
+        assertEquals("JSON", move.parseMethod());
+    }
+
+    @Test
+    void explicitNullMoveStaysAnIllegalProposalInsteadOfPlayingAMoveFromChat() {
+        var answer = parser.parse("{\"move\":null,\"message\":\"Try e4\"}");
+        assertEquals("null", answer.move());
+        assertEquals("JSON", answer.parseMethod());
+    }
+
+    @Test
+    void aLaterMoveDoesNotOverrideTheFirstCompleteResignation() {
+        var result = parser.parse("""
+                {"resign":true,"message":"I resign."} {"move":"e4"}
+                """);
+
+        assertTrue(result.resign());
+        assertNull(result.move());
+        assertEquals("I resign.", result.message());
     }
 
     @Test

@@ -1,9 +1,5 @@
 package dev.aichessarena.resource;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.aichessarena.dto.BenchmarkComparisonDto;
 import dev.aichessarena.dto.BenchmarkRunDto;
 import dev.aichessarena.service.BenchmarkComparisonService;
@@ -21,6 +17,10 @@ import jakarta.ws.rs.core.Response;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Path("/api/benchmarks")
 @Produces(MediaType.APPLICATION_JSON)
@@ -101,7 +101,7 @@ public class BenchmarkResource {
                     .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                     .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                     .readTree(body);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Invalid benchmark JSON request");
         }
     }

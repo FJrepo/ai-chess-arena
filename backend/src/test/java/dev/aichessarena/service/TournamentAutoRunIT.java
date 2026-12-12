@@ -5,16 +5,15 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.bhlangonijr.chesslib.Board;
-import dev.aichessarena.dto.GameDto;
 import dev.aichessarena.dto.GameDto.RunCapacity;
-import dev.aichessarena.entity.Game;
+import dev.aichessarena.dto.GameDto;
 import dev.aichessarena.entity.Game.GameStatus;
+import dev.aichessarena.entity.Game;
 import dev.aichessarena.entity.MoveAttempt.Outcome;
-import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.Tournament.AutoRunStatus;
 import dev.aichessarena.entity.Tournament.TournamentStatus;
+import dev.aichessarena.entity.Tournament;
 import dev.aichessarena.entity.TournamentParticipant;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.MoveRepository;
@@ -27,8 +26,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.sql.DriverManager;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,13 +37,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.ObjectMapper;
 
 @QuarkusTest
 class TournamentAutoRunIT {
@@ -412,7 +412,7 @@ class TournamentAutoRunIT {
     }
 
     @Test
-    void semicolonSeparatesQueueParametersLikeTheDefaultQuarkusDelimiters() {
+    void semicolonSeparatesQueueParametersForExistingClients() {
         UUID id = seed(GameStatus.IN_PROGRESS, GameStatus.PAUSED);
         UUID paused = gameIds(id).getLast();
         configure(id, "{\"maxConcurrentGames\":1}", true);
@@ -1260,7 +1260,7 @@ class TournamentAutoRunIT {
 
     private void configure(UUID id, String body, boolean resume) {
         try { runs.configure(id, json.readTree(body), resume); }
-        catch (java.io.IOException e) { throw new IllegalArgumentException(e); }
+        catch (tools.jackson.core.JacksonException e) { throw new IllegalArgumentException(e); }
     }
     private AutoRunStatus runStatus(UUID id) {
         return QuarkusTransaction.requiringNew().call(() -> tournaments.findById(id).autoRunStatus);

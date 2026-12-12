@@ -377,10 +377,10 @@ class TournamentCancellationIT {
             try {
                 assertTrue(thinking.await(15, TimeUnit.SECONDS), "loop reached model request");
                 given().when().post("/api/tournaments/{id}/cancel", id).then().statusCode(200);
-                com.fasterxml.jackson.databind.JsonNode cancelledStatus;
+                tools.jackson.databind.JsonNode cancelledStatus;
                 do {
                     cancelledStatus = client.awaitType("gameStatus");
-                } while (!"CANCELLED".equals(cancelledStatus.path("status").asText()));
+                } while (!"CANCELLED".equals(cancelledStatus.path("status").asString()));
                 assertEquals(9, cancelledStatus.path("statusRevision").asLong());
                 assertTrue(QuarkusTransaction.requiringNew().call(() -> attempts.findByGameId(before.id()).isEmpty()),
                         "cancellation's initial reload cannot see the still-pending answer");
@@ -391,7 +391,7 @@ class TournamentCancellationIT {
             }
             assertTrue(turnFinished.await(15, TimeUnit.SECONDS), "late answer processed");
             var invalidation = client.awaitType("attemptsUpdated");
-            assertEquals(before.id().toString(), invalidation.path("gameId").asText());
+            assertEquals(before.id().toString(), invalidation.path("gameId").asString());
             assertFalse(invalidation.has("statusRevision"), "cost notification is not a status change");
             // A live viewer reloading on this event sees both the attempt and its spend already committed.
             given().get("/api/games/{id}/attempts", before.id()).then().statusCode(200)

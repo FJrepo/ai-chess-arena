@@ -1,7 +1,5 @@
 package dev.aichessarena.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
@@ -17,6 +15,8 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Bounded, single-use, browser-bound PKCE. Provider payloads and exceptions never leave this class. */
 @ApplicationScoped
@@ -70,7 +70,7 @@ public class OpenRouterConnection {
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) throw new WebApplicationException("OpenRouter authorization exchange failed; connect again", 502);
             JsonNode result = mapper.readTree(response.body());
-            String key = result == null || !result.path("key").isTextual() ? null : result.path("key").asText();
+            String key = result == null || !result.path("key").isString() ? null : result.path("key").asString();
             manual(key);
         } catch (WebApplicationException | IllegalArgumentException e) {
             throw e;

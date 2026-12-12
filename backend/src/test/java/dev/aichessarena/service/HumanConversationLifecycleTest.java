@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.bhlangonijr.chesslib.Board;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
@@ -21,11 +19,11 @@ import dev.aichessarena.repository.ChatMessageRepository;
 import dev.aichessarena.repository.GameRepository;
 import dev.aichessarena.repository.MoveRepository;
 import dev.aichessarena.websocket.GameWebSocket;
+import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +34,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Real loop, human submission, turn service and HTTP builder; only persistence and scheduling are in-memory. */
 class HumanConversationLifecycleTest {
@@ -60,11 +60,11 @@ class HumanConversationLifecycleTest {
         JsonNode third = f.requests.get(2).path("messages");
         assertEquals(first.get(0), second.get(0));
         assertEquals(first.get(1), second.get(1));
-        assertEquals("{ \"move\": \"e4\" }\n", second.get(2).path("content").asText());
-        assertTrue(second.get(3).path("content").asText().contains("e5"));
+        assertEquals("{ \"move\": \"e4\" }\n", second.get(2).path("content").asString());
+        assertTrue(second.get(3).path("content").asString().contains("e5"));
         for (int i = 0; i < second.size(); i++) assertEquals(second.get(i), third.get(i));
         assertEquals(List.of("e4", "e5", "Nf3", "Nc6", "Bc4"), f.moves.stream().map(m -> m.san).toList());
-        assertTrue(third.get(5).path("content").asText().contains("Nc6"));
+        assertTrue(third.get(5).path("content").asString().contains("Nc6"));
         assertFalse(f.engine.isRunning(f.game.id));
     }
 
@@ -85,8 +85,8 @@ class HumanConversationLifecycleTest {
             assertEquals(Math.min(3 + 2 * turn, 9), retained.whiteHistory().size());
             assertEquals(1, retained.blackHistory().size());
             for (int i = 0; i < sent.size(); i++) {
-                assertEquals(retained.whiteHistory().get(i).content(), sent.get(i).path("content").asText());
-                assertTrue(sent.get(i).path("content").isTextual());
+                assertEquals(retained.whiteHistory().get(i).content(), sent.get(i).path("content").asString());
+                assertTrue(sent.get(i).path("content").isString());
             }
             assertEquals(sent.get(0), f.requests.getFirst().path("messages").get(0));
             assertEquals(Game.GameStatus.IN_PROGRESS, f.game.status);
@@ -105,7 +105,7 @@ class HumanConversationLifecycleTest {
 
         assertEquals(List.of(2, 4, 2, 4), f.messageCounts());
         JsonNode changed = f.requests.get(2).path("messages");
-        assertTrue(changed.get(0).path("content").asText().contains("Prefer quiet development."));
+        assertTrue(changed.get(0).path("content").asString().contains("Prefer quiet development."));
         assertEquals(changed.get(0), f.requests.get(3).path("messages").get(0));
         assertEquals(f.promptHashes.get(0), f.promptHashes.get(1));
         assertFalse(f.promptHashes.get(1).equals(f.promptHashes.get(2)));

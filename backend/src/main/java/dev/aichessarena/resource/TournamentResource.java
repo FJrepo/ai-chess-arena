@@ -1,6 +1,6 @@
 package dev.aichessarena.resource;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import dev.aichessarena.dto.*;
 import dev.aichessarena.entity.BanterLevel;
 import dev.aichessarena.entity.BracketDrawMode;
@@ -25,7 +25,6 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -223,9 +222,7 @@ public class TournamentResource {
         if (body == null || !body.isObject()) {
             throw new IllegalArgumentException("Request body must be a JSON object");
         }
-        Iterator<String> fields = body.fieldNames();
-        while (fields.hasNext()) {
-            String field = fields.next();
+        for (String field : body.propertyNames()) {
             if (!"reasoningEffort".equals(field)) {
                 throw new IllegalArgumentException("Only reasoningEffort can be changed for a participant, not " + field);
             }
@@ -235,10 +232,10 @@ public class TournamentResource {
             return Response.ok(DtoMapper.toDto(unchanged)).build();
         }
         JsonNode value = body.get("reasoningEffort");
-        if (!value.isNull() && !value.isTextual()) {
+        if (!value.isNull() && !value.isString()) {
             throw new IllegalArgumentException("reasoningEffort must be a string or null");
         }
-        ReasoningEffort effort = value.isNull() ? null : parseParticipantReasoningEffort(value.asText());
+        ReasoningEffort effort = value.isNull() ? null : parseParticipantReasoningEffort(value.asString());
         TournamentParticipant updated = tournamentService.updateParticipantReasoningEffort(id, pid, effort);
         return Response.ok(DtoMapper.toDto(updated)).build();
     }
@@ -360,9 +357,9 @@ public class TournamentResource {
 
     static BanterLevel parseBanterLevel(JsonNode value) {
         if (value.isNull()) return null;
-        if (value.isTextual()) {
+        if (value.isString()) {
             try {
-                return BanterLevel.valueOf(value.textValue().trim().toUpperCase(Locale.ROOT));
+                return BanterLevel.valueOf(value.stringValue().trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
                 // Report the accepted values for blank and unknown strings alike.
             }

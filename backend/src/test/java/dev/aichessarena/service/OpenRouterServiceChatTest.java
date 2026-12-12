@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import dev.aichessarena.config.OpenRouterKeyStoreFixture;
 import dev.aichessarena.service.OpenRouterService.LlmResponse;
@@ -21,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 /** Contract tests: how OpenRouter HTTP outcomes are classified for the game engine. */
 class OpenRouterServiceChatTest {
@@ -100,6 +100,20 @@ class OpenRouterServiceChatTest {
     }
 
     @Test
+    void structuredModelContentStaysAnUnparseableAnswerWithItsUsage() throws IOException {
+        for (String content : List.of("[]", "{\"text\":\"e4\"}")) {
+            stopServer();
+            var response = chat(serviceAnswering(200, """
+                    {"choices":[{"message":{"content":%s}}],"usage":{"cost":0.002,"completion_tokens":3}}
+                    """.formatted(content)));
+            assertEquals(ProviderOutcome.OK, response.outcome());
+            assertEquals("", response.content());
+            assertEquals(0.002, response.costUsd());
+            assertEquals(3, response.completionTokens());
+        }
+    }
+
+    @Test
     void emptyModelContentStaysTheModelsFault() throws IOException {
         OpenRouterService service = serviceAnswering(200, "{\"choices\":[{\"message\":{\"content\":null}}]}");
 
@@ -149,6 +163,20 @@ class OpenRouterServiceChatTest {
         }
         assertEquals(java.util.Set.of(400, 401, 402, 403, 404, 413, 422, 429, 500, 502, 503, 504),
                 OpenRouterService.NON_BILLABLE_STATUSES);
+    }
+
+    @Test
+    void trailingDataKeepsTheFirstReportedUsageWithoutAllowingAnAutomaticRetry() throws IOException {
+        var response = chat(serviceAnswering(503, """
+                {"error":{"code":503,"message":"Busy"},"usage":{"prompt_tokens":100,"completion_tokens":5,"cost":0.002}}
+                {"usage":{"cost":1}}
+                """));
+
+        assertTrue(response.deliveryUncertain());
+        assertTrue(response.isProviderFailure());
+        assertEquals(100, response.promptTokens());
+        assertEquals(5, response.completionTokens());
+        assertEquals(0.002, response.costUsd());
     }
 
     @Test
@@ -840,7 +868,7 @@ class OpenRouterServiceChatTest {
     private static ObjectMapper slowObjectMapper(long delayMs) {
         return new ObjectMapper() {
             @Override
-            public String writeValueAsString(Object value) throws com.fasterxml.jackson.core.JsonProcessingException {
+            public String writeValueAsString(Object value) throws tools.jackson.core.JacksonException {
                 try {
                     Thread.sleep(delayMs);
                 } catch (InterruptedException e) {

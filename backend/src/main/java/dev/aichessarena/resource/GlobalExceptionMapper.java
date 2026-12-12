@@ -56,7 +56,7 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
     private static boolean hasJsonFailure(Throwable exception) {
         Throwable cause = exception;
         for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
-            if (cause instanceof com.fasterxml.jackson.core.JsonProcessingException) return true;
+            if (cause instanceof tools.jackson.core.JacksonException) return true;
         }
         return false;
     }
