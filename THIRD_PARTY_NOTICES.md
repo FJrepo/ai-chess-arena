@@ -28,7 +28,7 @@ The backend Docker image currently bundles the official unmodified Stockfish 19 
 - Attribution: Copyright (C) 2004-2026 The Stockfish developers (see upstream AUTHORS).
 - Corresponding source archive (including upstream build instructions): https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.tar.gz
 
-Published images remain amd64-only; the Dockerfile also supports selecting the arm64 asset for source builds. Each image contains only its selected binary. Both upstream release assets include corresponding source and build instructions.
+The published backend image supports linux/amd64 and linux/arm64. Each platform includes only its matching Stockfish binary. Both upstream release assets include corresponding source and build instructions.
 
 ### Distribution note
 
