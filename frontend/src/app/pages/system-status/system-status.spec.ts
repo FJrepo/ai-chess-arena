@@ -119,6 +119,16 @@ describe('SystemStatus', () => {
     http.expectOne(settingsUrl).flush({ key: status.key, canManage: true });
     fixture.detectChanges();
     expect(testKey()?.disabled).toBe(false);
+    const settings = element.querySelector<HTMLElement>('app-openrouter-settings')!;
+    const services = element.querySelectorAll<HTMLButtonElement>('.service');
+    services[2].click();
+    fixture.detectChanges();
+    expect(settings.hidden).toBe(true);
+    expect(element.querySelector('#service-detail')?.textContent).toContain('Open practice');
+    services[1].click();
+    fixture.detectChanges();
+    expect(element.querySelector('app-openrouter-settings')).toBe(settings);
+    expect(settings.hidden).toBe(false);
     testKey()?.click();
     const testRequest = http.expectOne(settingsUrl + '/test');
     expect(testRequest.request.method).toBe('POST');
@@ -144,7 +154,7 @@ describe('SystemStatus', () => {
       const settingsUrl = '/api/config/openrouter';
       const unavailable = { status: 503, statusText: 'Service Unavailable' };
       const providerHeading = () =>
-        Array.from(element.querySelectorAll('.status-card h2'))[1]?.textContent?.trim();
+        Array.from(element.querySelectorAll('.service-state'))[1]?.textContent?.trim();
 
       TestBed.inject(OpenRouterClient).reconcileKeyStatus(healthyStatus().key);
       fixture.detectChanges();

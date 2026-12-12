@@ -325,8 +325,13 @@ public class BenchmarkRunService {
 
     @Transactional
     public List<Summary> list() {
-        return tournaments.list("benchmarkDefinition is not null order by createdAt desc, id").stream()
-                .map(BenchmarkRunService::summary).toList();
+        // Include unfinished and cancelled games, just as in the full report. Never load all pairs for the list.
+        return tournaments.getEntityManager().createQuery("""
+                select t, (select sum(g.totalCostUsd) from Game g where g.tournament = t)
+                from Tournament t where t.benchmarkDefinition is not null order by t.createdAt desc, t.id
+                """, Object[].class).getResultList().stream()
+                .map(row -> summary((Tournament) row[0], row[1] == null ? BigDecimal.ZERO : (BigDecimal) row[1]))
+                .toList();
     }
 
     @Transactional
@@ -362,11 +367,11 @@ public class BenchmarkRunService {
         return report(run, games.findByTournamentId(id));
     }
 
-    static Summary summary(Tournament run) {
+    static Summary summary(Tournament run, BigDecimal spend) {
         Status status = run.status == Tournament.TournamentStatus.CANCELLED
                 ? Status.CANCELLED : Status.valueOf(run.autoRunStatus.name());
         return new Summary(run.id, run.name, run.createdAt, status, run.autoRunPauseReason,
-                run.benchmarkDefinition.rerun() == null ? null : run.benchmarkDefinition.rerun().baseId());
+                run.benchmarkDefinition.rerun() == null ? null : run.benchmarkDefinition.rerun().baseId(), spend);
     }
 
     private BenchmarkRunDto report(Tournament run, List<Game> runGames) {
@@ -380,9 +385,10 @@ public class BenchmarkRunService {
     private BenchmarkRunDto report(Tournament run, List<Game> runGames, Map<String, List<String>> resolutions) {
         BenchmarkDefinition definition = run.benchmarkDefinition;
         List<Game> ordered = runGames.stream().sorted(pairOrder()).toList();
-        return new BenchmarkRunDto(summary(run), definition, run.legalMoveHints,
+        BigDecimal spend = BenchmarkResults.spend(ordered);
+        return new BenchmarkRunDto(summary(run, spend), definition, run.legalMoveHints,
                 effortValue(run.reasoningEffort), run.chatMode,
-                run.budgetUsd.toPlainString(), run.maxConcurrentGames, BenchmarkResults.spend(ordered),
+                run.budgetUsd.toPlainString(), run.maxConcurrentGames, spend,
                 definition.modelIds().stream().map(modelId -> BenchmarkResults.model(modelId,
                         resolutions.getOrDefault(modelId, List.of()), definition, ordered.stream().filter(game -> modelId.equals(game.benchmarkModelId())).toList(), outcomes))
                         .toList());

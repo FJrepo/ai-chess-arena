@@ -8,6 +8,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
+import { ModelExplorer } from './model-explorer';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -76,6 +77,7 @@ type ChatCounts = Pick<AnalyticsTalkativeness, 'moves' | 'messages'>;
   standalone: true,
   host: { '(document:focusin)': 'onDocumentFocusIn($event)' },
   imports: [
+    ModelExplorer,
     FormsModule,
     MatButtonModule,
     MatCardModule,
@@ -98,6 +100,14 @@ type ChatCounts = Pick<AnalyticsTalkativeness, 'moves' | 'messages'>;
 export class AnalyticsDashboard implements OnInit, OnDestroy {
   readonly tabIds = ['overview', 'quality', 'behaviour', 'cost'] as const;
   selectedTabIndex = signal(0);
+  readonly selectedModel = signal('');
+  readonly filtersOpen = signal(false);
+  get tournamentLabel() {
+    return this.selectedTournamentId
+      ? (this.tournaments().find((t) => t.id === this.selectedTournamentId)?.name ??
+          'Selected tournament')
+      : 'All tournaments';
+  }
   readonly effortOptions: readonly ObservedReasoningEffort[] = [
     ...REASONING_EFFORTS,
     'default',
@@ -564,6 +574,8 @@ export class AnalyticsDashboard implements OnInit, OnDestroy {
     if (!heading?.isConnected) return;
 
     this.pendingJump.set(null);
+    const disclosure = heading.closest('details');
+    if (disclosure) disclosure.open = true;
     heading.scrollIntoView?.({ block: 'center' });
     heading.focus({ preventScroll: true });
   }

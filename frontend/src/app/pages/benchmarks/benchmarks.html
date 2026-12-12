@@ -1,17 +1,15 @@
-<div class="desktop-page">
-  <header class="page-hero page-hero-surface">
-    <div class="hero-row">
-      <div class="page-title-block">
+<div class="desktop-page arena-page arena-fields">
+  <header class="arena-stack">
+    <div class="arena-head">
+      <div class="arena-actions">
+        <h1>{{ report()?.run?.name ?? 'Benchmarks' }}</h1>
         @if (runId()) {
-          <a class="back-link" routerLink="/benchmarks">Back to Benchmarks</a>
+          <a mat-button routerLink="/benchmarks">Back to Benchmarks</a>
+        } @else {
+          <span class="arena-note">Stockfish ladder</span>
         }
-        <h1 class="page-title">{{ report()?.run?.name ?? 'Benchmarks' }}</h1>
-        <p class="page-subtitle">
-          {{ runId() ? 'Performance against this Stockfish setup' : 'Paired Stockfish ladder' }}
-        </p>
       </div>
-
-      <div class="page-actions run-actions">
+      <div class="arena-actions run-actions">
         @if (report(); as data) {
           <ng-container *ngTemplateOutlet="runStatus; context: { $implicit: data.run.status }" />
         }
@@ -23,6 +21,9 @@
         >
           Refresh
         </button>
+        @if (!runId()) {
+          <a mat-stroked-button routerLink="/benchmarks/compare">Compare runs</a>
+        }
         @if (report(); as data) {
           <button
             mat-stroked-button
@@ -30,7 +31,7 @@
             [disabled]="loading() || busy()"
             (click)="openRerun(data)"
           >
-            Rerun
+            Review rerun
           </button>
           <a
             mat-stroked-button
@@ -125,17 +126,100 @@
   @if (!runId()) {
     <div class="setup-layout">
       <section class="panel" aria-labelledby="create-heading">
-        <h2 id="create-heading">New ladder run</h2>
+        <div class="arena-line">
+          <h2
+            #createHeading
+            id="create-heading"
+            tabindex="-1"
+            [attr.aria-describedby]="review() ? 'paid-warning' : null"
+          >
+            {{ review() ? 'Review run' : 'New ladder run' }}
+          </h2>
+          @if (!review()) {
+            <button
+              mat-button
+              type="button"
+              [disabled]="busy() || needsReloadConfirmation()"
+              (click)="clearDraft()"
+            >
+              Clear draft
+            </button>
+          }
+        </div>
         @if (hasPendingSubmission() && !busy()) {
-          <p class="secondary" role="status">A benchmark creation may already be in progress</p>
+          <p role="status" class="secondary">A benchmark creation may already be in progress</p>
         }
-
-        <form class="create-form" [inert]="needsReloadConfirmation()" (ngSubmit)="create()">
+        @if (review(); as draft) {
+          <div class="arena-stack review-draft">
+            <strong>{{ draft.name }}</strong>
+            <div class="arena-inset">
+              <div class="arena-kv">
+                Planned games <strong class="num">{{ draft.modelIds.length * 32 }}</strong>
+              </div>
+              <div class="arena-kv">
+                Run budget <strong class="num">${{ draft.runSettings.budgetUsd }}</strong>
+              </div>
+              <div class="arena-kv">
+                Concurrent games <strong>{{ draft.runSettings.maxConcurrentGames }}</strong>
+              </div>
+              <div class="arena-kv">
+                Stockfish Elo <strong>{{ draft.targetStrengths.join(' / ') }}</strong>
+              </div>
+              <div class="arena-kv">
+                Reasoning effort
+                <strong>{{
+                  draft.reasoningEffort === 'default'
+                    ? 'Model default'
+                    : effortLabel(draft.reasoningEffort)
+                }}</strong>
+              </div>
+              <div class="arena-kv">
+                Chat · Legal hints
+                <strong
+                  >{{ draft.chatMode | titlecase }} ·
+                  {{ draft.legalMoveHints ? 'On' : 'Off' }}</strong
+                >
+              </div>
+            </div>
+            <strong>Models</strong>
+            @for (id of draft.modelIds; track id) {
+              <span class="num">{{ id }}</span>
+            }
+            <p class="arena-inset" id="paid-warning">
+              Starting a run sends paid requests. In-flight requests can take total spend above the
+              cap.
+            </p>
+            <div class="arena-actions">
+              <button mat-stroked-button type="button" (click)="backToDraft()">
+                Back to draft
+              </button>
+              <button
+                mat-flat-button
+                type="button"
+                (click)="create()"
+                aria-describedby="paid-warning"
+                [disabled]="busy() || needsReloadConfirmation()"
+              >
+                Create and start run
+              </button>
+            </div>
+          </div>
+        }
+        <form
+          class="create-form"
+          [hidden]="!!review()"
+          [inert]="needsReloadConfirmation() || busy() || !!review()"
+          (ngSubmit)="reviewDraft()"
+        >
           <div class="recipe-row">
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
+              ><mat-label>Run name</mat-label
+              ><input matInput name="name" maxlength="120" [(ngModel)]="name"
+            /></mat-form-field>
             <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
               <mat-label>Recipe</mat-label>
               <mat-select name="recipe" [ngModel]="recipeId" (ngModelChange)="applyRecipe($event)">
-                <mat-option value="">None (choose settings yourself)</mat-option>
+                <mat-option value="">Custom settings</mat-option>
                 @for (recipe of recipes; track recipe.id) {
                   <mat-option [value]="recipe.id">{{ recipe.label }}</mat-option>
                 }
@@ -154,94 +238,136 @@
               >
             </p>
           </div>
-          <div class="form-grid">
+
+          <div class="arena-line">
+            <h3>Models · {{ modelIds.length }} / 8</h3>
+            @if (catalog().length) {
+              <button mat-button type="button" (click)="manual.set(!manual())">
+                {{ manual() ? 'Pick from catalog' : 'Paste model IDs' }}
+              </button>
+            }
+          </div>
+          @if (manual() || !catalog().length) {
             <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-              <mat-label>Run name</mat-label>
-              <input matInput name="name" maxlength="120" [(ngModel)]="name" />
-            </mat-form-field>
-            <mat-form-field
-              class="model-ids-field"
-              appearance="outline"
-              floatLabel="always"
-              subscriptSizing="dynamic"
-            >
-              <mat-label>OpenRouter model IDs</mat-label>
-              <textarea matInput name="models" rows="4" [(ngModel)]="modelsText"></textarea>
+              <mat-label>OpenRouter model IDs</mat-label
+              ><textarea matInput name="models" rows="3" [(ngModel)]="modelsText"></textarea>
               <mat-hint>One provider/model ID per line, up to eight.</mat-hint>
             </mat-form-field>
+          } @else {
+            @if (catalog().length > 6) {
+              <input
+                class="catalog-search"
+                type="search"
+                name="query"
+                aria-label="Search model catalog"
+                placeholder="Search by provider or model ID"
+                [(ngModel)]="catalogQuery"
+              />
+            }
+            <div class="choices">
+              @for (option of visibleModels(); track option.id) {
+                @let added = modelIds.includes(option.id);
+                <button
+                  type="button"
+                  class="arena-pill arena-pick"
+                  [title]="option.id"
+                  [attr.aria-pressed]="added"
+                  [disabled]="!added && modelIds.length >= 8"
+                  (click)="toggleModel(option.id)"
+                >
+                  <app-provider-logo [modelId]="option.id" /><span>{{ option.name }}</span
+                  ><span class="check" aria-hidden="true">{{ added ? '✓' : '+' }}</span>
+                </button>
+              } @empty {
+                <span class="secondary">No matching models.</span>
+              }
+            </div>
+            @if (modelIds.length) {
+              <div class="picked arena-actions">
+                @for (id of modelIds; track $index) {
+                  <button
+                    type="button"
+                    class="arena-pill"
+                    [attr.aria-label]="'Remove ' + id"
+                    (click)="removeModel($index)"
+                  >
+                    {{ id }} ×
+                  </button>
+                }
+              </div>
+            }
+          }
+          <div class="arena-line">
+            <h3>Playing conditions</h3>
+            <mat-slide-toggle name="hints" [(ngModel)]="legalMoveHints"
+              >Legal move hints</mat-slide-toggle
+            >
+          </div>
+          <div class="conditions">
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
+              ><mat-label>Level A · Elo</mat-label
+              ><input matInput name="lower" type="number" [(ngModel)]="lowerStrength"
+            /></mat-form-field>
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
+              ><mat-label>Level B · Elo</mat-label
+              ><input matInput name="higher" type="number" [(ngModel)]="higherStrength"
+            /></mat-form-field>
             <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-              <mat-label>Budget (USD)</mat-label>
-              <input matInput name="budget" inputmode="decimal" [(ngModel)]="budget" />
-              <mat-hint>The run pauses when it reaches this budget.</mat-hint>
+              <mat-label>Reasoning effort</mat-label>
+              <mat-select name="effort" [(ngModel)]="reasoningEffort">
+                <mat-option value="default">Model default</mat-option>
+                @for (effort of efforts; track effort) {
+                  <mat-option [value]="effort">{{ effortLabel(effort) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
+              <mat-label>Chat mode</mat-label>
+              <mat-select name="chat" [(ngModel)]="chatMode">
+                <mat-option value="OFF">Off</mat-option>
+                <mat-option value="OPTIONAL">Optional</mat-option>
+                <mat-option value="MANDATORY">Mandatory</mat-option>
+              </mat-select>
             </mat-form-field>
           </div>
-
-          <fieldset>
-            <legend>Stockfish levels</legend>
-            <div class="form-grid">
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Level A</mat-label>
-                <input matInput name="lower" type="number" [(ngModel)]="lowerStrength" />
-              </mat-form-field>
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Level B</mat-label>
-                <input matInput name="higher" type="number" [(ngModel)]="higherStrength" />
-              </mat-form-field>
+          <p class="secondary">
+            Choose two distinct levels from 1320 to 3190. 8 openings × 2 colors × 2 levels = 32
+            games per model.
+          </p>
+          <div class="limits">
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
+              ><mat-label>Budget (USD)</mat-label
+              ><input matInput name="budget" inputmode="decimal" [(ngModel)]="budget"
+            /></mat-form-field>
+            <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic"
+              ><mat-label>Concurrent games (1–8)</mat-label
+              ><input matInput name="concurrency" type="number" [(ngModel)]="concurrency"
+            /></mat-form-field>
+            <div>
+              Planned games
+              <strong class="num">{{ modelError ? '—' : modelIds.length * 32 }}</strong>
             </div>
-            <p class="field-hint secondary">
-              Choose two distinct levels from 1320 to 3190.
-              <button
-                class="hint-help"
-                type="button"
-                aria-label="About Stockfish levels"
-                matTooltip="Each opening is played twice at each level, with the model taking White and Black."
-              >
-                ?
-              </button>
-            </p>
-          </fieldset>
-
-          <fieldset>
-            <legend>Run settings</legend>
-            <div class="form-grid settings-grid">
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Concurrent games</mat-label>
-                <input matInput name="concurrency" type="number" [(ngModel)]="concurrency" />
-                <mat-hint>1–8 games at a time.</mat-hint>
-              </mat-form-field>
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Reasoning effort</mat-label>
-                <mat-select name="effort" [(ngModel)]="reasoningEffort">
-                  <mat-option value="default">Model default</mat-option>
-                  @for (effort of efforts; track effort) {
-                    <mat-option [value]="effort">{{ effortLabel(effort) }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-                <mat-label>Chat mode</mat-label>
-                <mat-select name="chat" [(ngModel)]="chatMode">
-                  <mat-option value="OFF">Off</mat-option>
-                  <mat-option value="OPTIONAL">Optional</mat-option>
-                  <mat-option value="MANDATORY">Mandatory</mat-option>
-                </mat-select>
-              </mat-form-field>
-              <mat-slide-toggle name="hints" [(ngModel)]="legalMoveHints"
-                >Legal move hints</mat-slide-toggle
-              >
-            </div>
-          </fieldset>
-
+          </div>
           <div class="form-footer">
-            <button mat-flat-button type="submit" [disabled]="busy() || needsReloadConfirmation()">
-              {{ busy() ? 'Creating…' : 'Create and start run' }}
+            <div>
+              @if (allocation) {
+                <strong>{{ allocation }} average budget per game</strong>
+              }
+              <p class="secondary">
+                The run pauses at the budget. Requests in flight may still add costs.
+              </p>
+            </div>
+            <button
+              #reviewButton
+              mat-flat-button
+              type="submit"
+              [disabled]="busy() || needsReloadConfirmation()"
+            >
+              {{ busy() ? 'Creating…' : 'Review run' }}
             </button>
-            <p class="secondary">
-              8 openings × 2 colors × 2 levels = <strong>32 games per model</strong>
-            </p>
           </div>
           @if (actionError()) {
-            <p class="error" role="alert">{{ actionError() }}</p>
+            <p role="alert" class="error">{{ actionError() }}</p>
           }
         </form>
         @if (needsReloadConfirmation()) {
@@ -249,41 +375,92 @@
         }
       </section>
 
-      @if (runs(); as saved) {
-        <section class="panel" aria-labelledby="saved-heading">
-          <h2 id="saved-heading">Saved runs</h2>
-          @if (saved.length) {
-            <div class="table-scroll">
-              <table class="saved-table" aria-labelledby="saved-heading">
-                <thead>
-                  <tr>
-                    <th scope="col">Run</th>
-                    <th scope="col" class="align-end">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (run of saved; track run.id) {
-                    <tr>
-                      <th scope="row">
-                        <a [routerLink]="['/benchmarks', run.id]">{{ run.name }}</a>
-                        <time class="secondary" [attr.datetime]="run.createdAt">
-                          {{ run.createdAt | date: 'medium' }}
-                        </time>
-                      </th>
-                      <td class="align-end">
-                        <ng-container
-                          *ngTemplateOutlet="runStatus; context: { $implicit: run.status }"
-                        />
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+      @if (runs()) {
+        <div class="arena-stack">
+          <section class="panel" aria-labelledby="saved-heading">
+            <div class="arena-line">
+              <h2 id="saved-heading">Saved runs</h2>
+              <select aria-label="Filter saved runs" [(ngModel)]="savedStatus">
+                <option value="">All statuses</option>
+                <option value="RUNNING">Running</option>
+                <option value="PAUSED">Paused</option>
+                <option value="FINISHED">Completed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
             </div>
-          } @else {
-            <p class="secondary">Create a run to see its results here.</p>
+            @if (saved().length) {
+              <div class="table-scroll">
+                <table class="saved-table" aria-labelledby="saved-heading">
+                  <thead>
+                    <tr>
+                      <th scope="col">Run</th>
+                      <th scope="col" class="align-end">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (run of saved(); track run.id) {
+                      <tr>
+                        <th scope="row">
+                          <a [routerLink]="['/benchmarks', run.id]">{{ run.name }}</a>
+                          <div class="secondary">
+                            <time [attr.datetime]="run.createdAt">{{
+                              run.createdAt | date: 'medium'
+                            }}</time>
+                            @if (run.spendUsd !== undefined && run.spendUsd !== null) {
+                              · {{ formatSpend(run.spendUsd) }} recorded
+                            }
+                          </div>
+                        </th>
+                        <td class="align-end">
+                          <ng-container
+                            *ngTemplateOutlet="runStatus; context: { $implicit: run.status }"
+                          />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="secondary">
+                {{
+                  savedStatus()
+                    ? 'No runs match this filter.'
+                    : 'Create a run to see its results here.'
+                }}
+              </p>
+            }
+          </section>
+          @if (recentComparison(); as latest) {
+            <section class="arena-panel arena-pad arena-stack">
+              <div class="arena-line">
+                <strong>Latest completed rerun</strong
+                ><span class="arena-flag">{{
+                  latest.comparisonType === 'CONTROLLED_RERUN'
+                    ? 'Controlled rerun'
+                    : latest.comparable
+                      ? 'Comparable'
+                      : 'Not comparable'
+                }}</span>
+              </div>
+              <div>{{ latest.base.name }} → {{ latest.candidate.name }}</div>
+              <div class="arena-line">
+                @if (latest.comparable) {
+                  <span class="arena-note"
+                    >{{ latest.matchups.filter((r) => r.outcomeChanged).length }} outcomes changed ·
+                    {{ latest.matchups.filter((r) => r.scoreDelta !== null).length }} matched</span
+                  >
+                }
+                <a
+                  mat-button
+                  routerLink="/benchmarks/compare"
+                  [queryParams]="{ base: latest.base.id, candidate: latest.candidate.id }"
+                  >Compare runs</a
+                >
+              </div>
+            </section>
           }
-        </section>
+        </div>
       }
     </div>
   }
@@ -307,7 +484,7 @@
                 Starting a separate rerun can create a second paid run.
               </p>
             </div>
-            <div class="page-actions run-actions">
+            <div class="arena-actions run-actions">
               <button
                 mat-flat-button
                 type="button"
@@ -544,302 +721,315 @@
       </section>
     }
 
-    <section class="panel" aria-labelledby="model-results">
-      <h2 id="model-results">Model results</h2>
-      <div class="table-scroll">
-        <table
-          class="model-table overview-table"
-          aria-label="Performance against this Stockfish setup"
-        >
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col" class="align-end">
-                Score <span class="column-note">Points / scored</span>
-              </th>
-              <th scope="col" class="align-end">
-                Games <span class="column-note">Scored / planned</span>
-              </th>
-              <th scope="col" class="align-end">Wins</th>
-              <th scope="col" class="align-end">Draws</th>
-              <th scope="col" class="align-end">Losses</th>
-              <th scope="col" class="align-end secondary">Forfeit losses</th>
-              <th scope="col" class="align-end secondary">Incomplete pairs</th>
-              <th scope="col" class="align-end secondary">Spend</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (model of data.models; track model.modelId) {
-              <tr>
-                <th scope="row">{{ model.modelId }}</th>
-                <td class="num headline-score">
-                  <ng-container
-                    *ngTemplateOutlet="scoreValue; context: { $implicit: model.overall }"
-                  />
-                </td>
-                <td class="num">{{ model.overall.scoredGames }} / {{ model.pairs.length * 2 }}</td>
-                <td class="num" [class.secondary]="model.overall.wins === 0">
-                  {{ model.overall.wins }}
-                </td>
-                <td class="num" [class.secondary]="model.overall.draws === 0">
-                  {{ model.overall.draws }}
-                </td>
-                <td class="num" [class.secondary]="model.overall.losses === 0">
-                  {{ model.overall.losses }}
-                </td>
-                <td class="num secondary">{{ model.overall.forfeits }}</td>
-                <td class="num secondary">
-                  {{ model.incompletePairs }} / {{ model.pairs.length }}
-                </td>
-                <td class="num secondary">
-                  {{ formatSpend(model.spendUsd) }}
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel" aria-labelledby="split-heading">
-      <div class="section-heading">
-        <h2 id="split-heading">Score by level and color</h2>
-        <p id="split-key" class="secondary">Points / scored games · Wins – draws – losses</p>
-      </div>
-      <div class="table-scroll">
-        <table
-          class="model-table split-table"
-          aria-labelledby="split-heading"
-          aria-describedby="split-key"
-        >
-          <colgroup>
-            <col />
-          </colgroup>
-          @for (target of data.definition.targetStrengths; track target) {
-            <colgroup [attr.span]="data.definition.modelColors.length"></colgroup>
-          }
-          <thead>
-            <tr>
-              <th scope="col" rowspan="2">Model</th>
-              @for (target of data.definition.targetStrengths; track target) {
-                <th
-                  scope="colgroup"
-                  [attr.colspan]="data.definition.modelColors.length"
-                  class="level-heading"
-                >
-                  Level {{ target }}
-                </th>
-              }
-            </tr>
-            <tr>
-              @for (target of data.definition.targetStrengths; track target) {
-                @for (color of data.definition.modelColors; track color) {
-                  <th scope="col" class="align-end">{{ color | titlecase }}</th>
-                }
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (model of data.models; track model.modelId) {
-              <tr>
-                <th scope="row">{{ model.modelId }}</th>
-                @for (target of data.definition.targetStrengths; track target) {
-                  @for (color of data.definition.modelColors; track color) {
-                    @let score = splitScore(model, target, color);
-                    <td class="align-end">
-                      <span class="num">
-                        <ng-container
-                          *ngTemplateOutlet="scoreValue; context: { $implicit: score }"
-                        />
-                      </span>
-                      @if (score && score.scoredGames) {
-                        <span class="cell-note secondary num">
-                          {{ score.wins }} – {{ score.draws }} – {{ score.losses }}
-                        </span>
-                        @if (score.forfeits) {
-                          <span class="cell-note secondary">
-                            <span class="num">{{ score.forfeits }}</span>
-                            {{ score.forfeits === 1 ? 'forfeit loss' : 'forfeit losses' }}
-                          </span>
-                        }
-                      }
+    <app-benchmark-grid [report]="data" />
+    <details class="arena-panel arena-disclosure">
+      <summary>Full model scores, splits and run setup</summary>
+      <div class="arena-stack">
+        <section class="panel" aria-labelledby="model-results">
+          <h2 id="model-results">Model results</h2>
+          <div class="table-scroll">
+            <table
+              class="model-table overview-table"
+              aria-label="Performance against this Stockfish setup"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col" class="align-end">
+                    Score <span class="column-note">Points / scored</span>
+                  </th>
+                  <th scope="col" class="align-end">
+                    Games <span class="column-note">Scored / planned</span>
+                  </th>
+                  <th scope="col" class="align-end">Wins</th>
+                  <th scope="col" class="align-end">Draws</th>
+                  <th scope="col" class="align-end">Losses</th>
+                  <th scope="col" class="align-end secondary">Forfeit losses</th>
+                  <th scope="col" class="align-end secondary">Incomplete pairs</th>
+                  <th scope="col" class="align-end secondary">Spend</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of data.models; track model.modelId) {
+                  <tr>
+                    <th scope="row">{{ model.modelId }}</th>
+                    <td class="num headline-score">
+                      <ng-container
+                        *ngTemplateOutlet="scoreValue; context: { $implicit: model.overall }"
+                      />
                     </td>
+                    <td class="num">
+                      {{ model.overall.scoredGames }} / {{ model.pairs.length * 2 }}
+                    </td>
+                    <td class="num" [class.secondary]="model.overall.wins === 0">
+                      {{ model.overall.wins }}
+                    </td>
+                    <td class="num" [class.secondary]="model.overall.draws === 0">
+                      {{ model.overall.draws }}
+                    </td>
+                    <td class="num" [class.secondary]="model.overall.losses === 0">
+                      {{ model.overall.losses }}
+                    </td>
+                    <td class="num secondary">{{ model.overall.forfeits }}</td>
+                    <td class="num secondary">
+                      {{ model.incompletePairs }} / {{ model.pairs.length }}
+                    </td>
+                    <td class="num secondary">
+                      {{ formatSpend(model.spendUsd) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="split-heading">
+          <div class="section-heading">
+            <h2 id="split-heading">Score by level and color</h2>
+            <p id="split-key" class="secondary">Points / scored games · Wins – draws – losses</p>
+          </div>
+          <div class="table-scroll">
+            <table
+              class="model-table split-table"
+              aria-labelledby="split-heading"
+              aria-describedby="split-key"
+            >
+              <colgroup>
+                <col />
+              </colgroup>
+              @for (target of data.definition.targetStrengths; track target) {
+                <colgroup [attr.span]="data.definition.modelColors.length"></colgroup>
+              }
+              <thead>
+                <tr>
+                  <th scope="col" rowspan="2">Model</th>
+                  @for (target of data.definition.targetStrengths; track target) {
+                    <th
+                      scope="colgroup"
+                      [attr.colspan]="data.definition.modelColors.length"
+                      class="level-heading"
+                    >
+                      Level {{ target }}
+                    </th>
                   }
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel" aria-labelledby="run-setup">
-      <h2 id="run-setup">Run setup</h2>
-      <dl class="run-facts">
-        <div>
-          <dt>Spend / budget</dt>
-          <dd class="num">
-            {{ formatSpend(data.spendUsd) }} /
-            {{ data.budgetUsd | currency: 'USD' : 'symbol' : '1.2-2' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Concurrency cap</dt>
-          <dd class="num">{{ data.maxConcurrentGames }}</dd>
-        </div>
-        <div>
-          <dt>Legal move hints</dt>
-          <dd>{{ data.legalMoveHints ? 'On' : 'Off' }}</dd>
-        </div>
-        <div>
-          <dt>Requested effort</dt>
-          <dd>
-            {{
-              data.reasoningEffort === 'default'
-                ? 'Model default'
-                : effortLabel(data.reasoningEffort)
-            }}
-          </dd>
-        </div>
-        <div>
-          <dt>Chat mode</dt>
-          <dd>{{ data.chatMode | titlecase }}</dd>
-        </div>
-      </dl>
-
-      <details>
-        <summary>Engine build and opening suite</summary>
-        <p class="secondary">
-          <span class="num">{{ data.definition.searchNodes | number }}</span> nodes per move ·
-          {{ data.definition.threads }} thread · {{ data.definition.hashMiB }} MiB hash
-        </p>
-        <p class="secondary">
-          Opponent SHA-256 <code class="num">{{ data.definition.engineSha256 }}</code>
-        </p>
-        @for (network of data.definition.engineNetworks; track network.name) {
-          <p class="secondary">
-            {{ network.name }} SHA-256 <code class="num">{{ network.sha256 }}</code>
-          </p>
-        }
-        <h3>{{ data.definition.suite }}</h3>
-        <dl class="opening-lines">
-          @for (opening of data.definition.openings; track opening.id) {
-            <div>
-              <dt>{{ opening.name }}</dt>
-              <dd class="num">{{ opening.moves.join(' ') }}</dd>
-            </div>
-          }
-        </dl>
-      </details>
-    </section>
-
-    @if (data.models.length) {
-      <section class="panel" aria-labelledby="pairs-heading">
-        <h2 id="pairs-heading">Opening pairs</h2>
-        @for (model of data.models; track model.modelId) {
-          @let showPairState = model.pairs.some((pair) => !pair.complete);
-          <section class="opening-model" [attr.aria-labelledby]="'model-' + $index">
-            <h3 [id]="'model-' + $index">{{ model.modelId }}</h3>
-            @if (model.resolvedModelIds.length) {
-              <p class="secondary">Reported model IDs {{ model.resolvedModelIds.join(', ') }}</p>
-            }
-            <div class="table-scroll">
-              <table class="opening-table" [attr.aria-label]="'Opening pairs for ' + model.modelId">
-                <colgroup>
-                  <col class="opening-col" />
-                  <col class="level-col" />
-                </colgroup>
-                <colgroup>
-                  <col />
-                  <col class="cost-col" />
-                </colgroup>
-                <colgroup>
-                  <col />
-                  <col class="cost-col" />
-                </colgroup>
-                @if (showPairState) {
-                  <colgroup>
-                    <col class="pair-col" />
-                  </colgroup>
-                }
-                <thead>
-                  <tr>
-                    <th scope="col" rowspan="2">Opening</th>
-                    <th scope="col" rowspan="2" class="align-end">Level</th>
+                </tr>
+                <tr>
+                  @for (target of data.definition.targetStrengths; track target) {
                     @for (color of data.definition.modelColors; track color) {
-                      <th scope="colgroup" colspan="2">Model as {{ color | titlecase }}</th>
+                      <th scope="col" class="align-end">{{ color | titlecase }}</th>
                     }
-                    @if (showPairState) {
-                      <th scope="col" rowspan="2">Pair</th>
-                    }
-                  </tr>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of data.models; track model.modelId) {
                   <tr>
-                    <th scope="col">Result</th>
-                    <th scope="col" class="align-end">Spend</th>
-                    <th scope="col">Result</th>
-                    <th scope="col" class="align-end">Spend</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (pair of model.pairs; track pair.id) {
-                    @let opening = openings().get(pair.openingId)?.name ?? pair.openingId;
-                    <tr>
-                      <th scope="row">{{ opening }}</th>
-                      <td class="num">{{ pair.targetStrength }}</td>
+                    <th scope="row">{{ model.modelId }}</th>
+                    @for (target of data.definition.targetStrengths; track target) {
                       @for (color of data.definition.modelColors; track color) {
-                        @if (pairGame(pair, color); as game) {
-                          @let label = gameLabel(game);
-                          @let unplayed = game.status === 'WAITING' && !game.result;
-                          <td class="game-result">
-                            @if (game.id) {
-                              <a
-                                class="game-outcome"
-                                [attr.data-outcome]="unplayed ? 'Waiting' : label"
-                                [routerLink]="['/games', game.id]"
-                                [attr.aria-label]="
-                                  label +
-                                  ', ' +
-                                  opening +
-                                  ', ' +
-                                  model.modelId +
-                                  ' as ' +
-                                  (game.color | titlecase) +
-                                  ', Stockfish level ' +
-                                  pair.targetStrength
-                                "
-                              >
-                                {{ label }}
-                              </a>
-                            } @else {
-                              <span class="secondary">{{ label }}</span>
+                        @let score = splitScore(model, target, color);
+                        <td class="align-end">
+                          <span class="num">
+                            <ng-container
+                              *ngTemplateOutlet="scoreValue; context: { $implicit: score }"
+                            />
+                          </span>
+                          @if (score && score.scoredGames) {
+                            <span class="cell-note secondary num">
+                              {{ score.wins }} – {{ score.draws }} – {{ score.losses }}
+                            </span>
+                            @if (score.forfeits) {
+                              <span class="cell-note secondary">
+                                <span class="num">{{ score.forfeits }}</span>
+                                {{ score.forfeits === 1 ? 'forfeit loss' : 'forfeit losses' }}
+                              </span>
                             }
-                            @if (game.statusDetail || game.reason) {
-                              <small class="cell-note secondary">{{
-                                game.statusDetail || reasonLabel(game.reason)
-                              }}</small>
-                            }
-                          </td>
-                          <td class="num secondary">
-                            {{ unplayed ? '—' : formatSpend(game.spendUsd, 4) }}
-                          </td>
-                        } @else {
-                          <td colspan="2" class="secondary">
-                            <span class="cdk-visually-hidden">No game</span
-                            ><span aria-hidden="true">—</span>
-                          </td>
-                        }
+                          }
+                        </td>
+                      }
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="run-setup">
+          <h2 id="run-setup">Run setup</h2>
+          <dl class="run-facts">
+            <div>
+              <dt>Spend / budget</dt>
+              <dd class="num">
+                {{ formatSpend(data.spendUsd) }} /
+                {{ data.budgetUsd | currency: 'USD' : 'symbol' : '1.2-2' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Concurrency cap</dt>
+              <dd class="num">{{ data.maxConcurrentGames }}</dd>
+            </div>
+            <div>
+              <dt>Legal move hints</dt>
+              <dd>{{ data.legalMoveHints ? 'On' : 'Off' }}</dd>
+            </div>
+            <div>
+              <dt>Requested effort</dt>
+              <dd>
+                {{
+                  data.reasoningEffort === 'default'
+                    ? 'Model default'
+                    : effortLabel(data.reasoningEffort)
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>Chat mode</dt>
+              <dd>{{ data.chatMode | titlecase }}</dd>
+            </div>
+          </dl>
+
+          <details>
+            <summary>Engine build and opening suite</summary>
+            <p class="secondary">
+              <span class="num">{{ data.definition.searchNodes | number }}</span> nodes per move ·
+              {{ data.definition.threads }} thread · {{ data.definition.hashMiB }} MiB hash
+            </p>
+            <p class="secondary">
+              Opponent SHA-256 <code class="num">{{ data.definition.engineSha256 }}</code>
+            </p>
+            @for (network of data.definition.engineNetworks; track network.name) {
+              <p class="secondary">
+                {{ network.name }} SHA-256 <code class="num">{{ network.sha256 }}</code>
+              </p>
+            }
+            <h3>{{ data.definition.suite }}</h3>
+            <dl class="opening-lines">
+              @for (opening of data.definition.openings; track opening.id) {
+                <div>
+                  <dt>{{ opening.name }}</dt>
+                  <dd class="num">{{ opening.moves.join(' ') }}</dd>
+                </div>
+              }
+            </dl>
+          </details>
+        </section>
+      </div>
+    </details>
+    @if (data.models.length) {
+      <details class="arena-panel arena-disclosure">
+        <summary>All opening pairs, games and recorded costs</summary>
+        <section class="panel" aria-labelledby="pairs-heading">
+          <h2 id="pairs-heading">Opening pairs</h2>
+          @for (model of data.models; track model.modelId) {
+            @let showPairState = model.pairs.some((pair) => !pair.complete);
+            <section class="opening-model" [attr.aria-labelledby]="'model-' + $index">
+              <h3 [id]="'model-' + $index">{{ model.modelId }}</h3>
+              @if (model.resolvedModelIds.length) {
+                <p class="secondary">Reported model IDs {{ model.resolvedModelIds.join(', ') }}</p>
+              }
+              <div class="table-scroll">
+                <table
+                  class="opening-table"
+                  [attr.aria-label]="'Opening pairs for ' + model.modelId"
+                >
+                  <colgroup>
+                    <col class="opening-col" />
+                    <col class="level-col" />
+                  </colgroup>
+                  <colgroup>
+                    <col />
+                    <col class="cost-col" />
+                  </colgroup>
+                  <colgroup>
+                    <col />
+                    <col class="cost-col" />
+                  </colgroup>
+                  @if (showPairState) {
+                    <colgroup>
+                      <col class="pair-col" />
+                    </colgroup>
+                  }
+                  <thead>
+                    <tr>
+                      <th scope="col" rowspan="2">Opening</th>
+                      <th scope="col" rowspan="2" class="align-end">Level</th>
+                      @for (color of data.definition.modelColors; track color) {
+                        <th scope="colgroup" colspan="2">Model as {{ color | titlecase }}</th>
                       }
                       @if (showPairState) {
-                        <td class="secondary">{{ pair.complete ? '' : 'Incomplete' }}</td>
+                        <th scope="col" rowspan="2">Pair</th>
                       }
                     </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
-      </section>
+                    <tr>
+                      <th scope="col">Result</th>
+                      <th scope="col" class="align-end">Spend</th>
+                      <th scope="col">Result</th>
+                      <th scope="col" class="align-end">Spend</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (pair of model.pairs; track pair.id) {
+                      @let opening = openings().get(pair.openingId)?.name ?? pair.openingId;
+                      <tr>
+                        <th scope="row">{{ opening }}</th>
+                        <td class="num">{{ pair.targetStrength }}</td>
+                        @for (color of data.definition.modelColors; track color) {
+                          @if (pairGame(pair, color); as game) {
+                            @let label = gameLabel(game);
+                            @let unplayed = game.status === 'WAITING' && !game.result;
+                            <td class="game-result">
+                              @if (game.id) {
+                                <a
+                                  class="game-outcome"
+                                  [attr.data-outcome]="unplayed ? 'Waiting' : label"
+                                  [routerLink]="['/games', game.id]"
+                                  [attr.aria-label]="
+                                    label +
+                                    ', ' +
+                                    opening +
+                                    ', ' +
+                                    model.modelId +
+                                    ' as ' +
+                                    (game.color | titlecase) +
+                                    ', Stockfish level ' +
+                                    pair.targetStrength
+                                  "
+                                >
+                                  {{ label }}
+                                </a>
+                              } @else {
+                                <span class="secondary">{{ label }}</span>
+                              }
+                              @if (game.statusDetail || game.reason) {
+                                <small class="cell-note secondary">{{
+                                  game.statusDetail || reasonLabel(game.reason)
+                                }}</small>
+                              }
+                            </td>
+                            <td class="num secondary">
+                              {{ unplayed ? '—' : formatSpend(game.spendUsd, 4) }}
+                            </td>
+                          } @else {
+                            <td colspan="2" class="secondary">
+                              <span class="cdk-visually-hidden">No game</span
+                              ><span aria-hidden="true">—</span>
+                            </td>
+                          }
+                        }
+                        @if (showPairState) {
+                          <td class="secondary">{{ pair.complete ? '' : 'Incomplete' }}</td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        </section>
+      </details>
     }
   }
 </div>
@@ -850,7 +1040,7 @@
       Reload protection is unavailable in this browser (storage blocked). If you reload before the
       run appears, a second run could be started. Start anyway?
     </p>
-    <div class="page-actions run-actions">
+    <div class="arena-actions run-actions">
       <button
         mat-flat-button
         type="button"

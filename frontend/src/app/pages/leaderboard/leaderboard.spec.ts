@@ -51,6 +51,47 @@ describe('Leaderboard', () => {
     return fixture.nativeElement;
   }
 
+  it('keeps the other history visible and sorts unrated models last in both directions', async () => {
+    getLeaderboard.mockReturnValue(
+      of(response([model({ modelId: 'fixture/unrated', games: 0, ratingHistory: [] }), model()])),
+    );
+    const element = await render();
+    const board = fixture.componentInstance;
+    expect(element.querySelector('.history polyline')).toBeTruthy();
+    expect(element.querySelector('.legend')?.textContent).toContain('No rating history');
+    for (let i = 0; i < 2; i++) {
+      board.order('winRate');
+      expect(board.rows().at(-1)?.modelId).toBe('fixture/unrated');
+    }
+  });
+
+  it('retains the original ranks when sorted and aligns uneven histories to the latest game', async () => {
+    const first = model({
+      games: 40,
+      rating: 1520,
+      ratingHistory: Array.from({ length: 25 }, (_, i) => ({
+        gameId: 'g' + i,
+        completedAt: '2026-11-01T12:00:00Z',
+        rating: 1496 + i,
+      })),
+    });
+    const second = model({ modelId: 'fixture/second' });
+    getLeaderboard.mockReturnValue(of(response([first, second])));
+    await render();
+    const board = fixture.componentInstance;
+    board.order('winRate');
+    expect(board.rows().map((r) => r.rank)).toEqual([2, 1]);
+    expect(board.ranked().map((r) => r.change)).toEqual([5, null]);
+    const [long, short] = board.chart().series;
+    expect(long.dots).toHaveLength(21);
+    expect(long.dots[0].rating).toBe(1500);
+    expect(short.dots).toHaveLength(2);
+    expect(long.dots.at(-1)?.x).toBe(short.dots.at(-1)?.x);
+    board.select(second.modelId);
+    expect(board.primary().modelId).toBe(second.modelId);
+    expect(board.secondary().modelId).toBe(first.modelId);
+  });
+
   it('summarizes the first ranked model before the table', async () => {
     getLeaderboard.mockReturnValue(
       of(

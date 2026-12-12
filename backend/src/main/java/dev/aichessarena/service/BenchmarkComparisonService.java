@@ -90,7 +90,8 @@ public class BenchmarkComparisonService {
             unmatchedBase.clear();
             unmatchedCandidate.clear();
         }
-        return new BenchmarkComparisonDto(BenchmarkRunService.summary(base), BenchmarkRunService.summary(candidate),
+        return new BenchmarkComparisonDto(BenchmarkRunService.summary(base, baseSpend),
+                BenchmarkRunService.summary(candidate, candidateSpend),
                 comparable, comparisonType, differences, displayedChanges, OPERATIONAL_LIMITS_NOTE, baseSpend, candidateSpend,
                 comparable ? candidateSpend.subtract(baseSpend) : null,
                 unmatchedBase, unmatchedCandidate, models, matchups);

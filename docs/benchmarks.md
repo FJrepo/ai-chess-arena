@@ -18,6 +18,8 @@ Which setup answers which question. Each recipe names the page, the exact settin
 
 Choose **Recipe** on the **Benchmarks** form or **Test recipe** beside the name of a new tournament. The recipe fills in the settings listed under *Recipe settings* below and links back here; it never creates or starts anything. Everything else, such as the run name, models or participants, budget and concurrency, stays as you entered it, and you can still change every field. After you change a recipe setting, the form says so. The recipes are defined once in [`benchmark-recipes.json`](../frontend/src/app/utils/benchmark-recipes.json); a test checks that this guide lists the same settings.
 
+Choose **Review run** to check the planned games and budget, then **Create and start run** to begin paid play. Select a model in the results to see its openings by color and level. The full scores and individual game costs are in the expandable reports.
+
 Every ladder run uses the same fixed conditions: eight openings, each played with both colours against both Stockfish levels (32 games per model), no move time limit (each request is still capped at 10 minutes, which pauses the game instead of forfeiting it), three attempts per move and an output limit of 16,384 tokens per answer. That limit is a ceiling: a model whose catalog maximum is lower gets its own maximum. An answer cut off at the limit is still played if it contains a legal move; only an unusable cut-off answer pauses the game.
 
 ## Read this first
@@ -64,7 +66,7 @@ Add one to eight model IDs and a budget. A fixed effort keeps the thinking reque
 
 **Question:** does a higher requested reasoning effort win more points, and at what price?
 
-**Where:** Benchmarks → Recipe → *Is more effort worth it?* for a Low baseline. When it has finished, open it, choose **Rerun**, set **Setting to change** to **Requested effort**, pick a higher **New effort** (for example High) and choose **Create and start rerun**; the comparison opens automatically. See [Rerun and compare](how-it-works.md#rerun-and-compare).
+**Where:** Benchmarks → Recipe → *Is more effort worth it?* for a Low baseline. When it has finished, open it, choose **Review rerun**, set **Setting to change** to **Requested effort**, pick a higher **New effort** (for example High) and choose **Create and start rerun**; the comparison opens automatically. See [Rerun and compare](how-it-works.md#rerun-and-compare).
 
 **Recipe settings:** Legal move hints **on** · Reasoning effort **Low** · Chat mode **Off** · Stockfish levels **1500** and **2000**
 
@@ -182,7 +184,7 @@ Adjudication is off, so no win is awarded by the engine: a won game ends on the 
 
 **Question:** how much does a result change when nothing changes?
 
-**Where:** open a finished benchmark run, choose **Rerun** and keep **No change (measure variance)**. The new run repeats the same openings, colours, levels and settings with fresh games, and the comparison opens automatically.
+**Where:** open a finished benchmark run, choose **Review rerun** and keep **No change (measure variance)**. The new run repeats the same openings, colours, levels and settings with fresh games, and the comparison opens automatically.
 
 **Recipe settings:** none; a plain rerun copies the source run.
 

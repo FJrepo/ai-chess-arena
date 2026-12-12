@@ -119,7 +119,7 @@ const unchangedMatchup = {
   scoreDelta: 0,
 } satisfies BenchmarkComparison['matchups'][number];
 
-function render(data: object) {
+function render(data: object, openDetails = true) {
   const params = convertToParamMap({ base: base.id, candidate: candidate.id });
   TestBed.configureTestingModule({
     providers: [
@@ -138,6 +138,10 @@ function render(data: object) {
     .flush(JSON.parse(JSON.stringify(data)));
   fixture.detectChanges();
   http.verify();
+  if (openDetails) {
+    fixture.nativeElement.querySelector('.arena-table .arena-pick')?.click();
+    fixture.detectChanges();
+  }
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -169,39 +173,33 @@ describe('Benchmark comparison', () => {
     );
   });
 
-  it('places the changed and other matchup headers in their own row groups', () => {
-    const page = render({ ...report, matchups: [...report.matchups, unchangedMatchup] });
-    const groups = Array.from(page.querySelectorAll('.matchup-detail tbody'));
-    expect(
-      groups.map((group) =>
-        group.querySelector('th[scope="rowgroup"][colspan="5"]')?.textContent?.trim(),
-      ),
-    ).toEqual(['Changed outcomes', 'Other matchups']);
-    expect(groups[0].querySelector('th[scope="row"]')?.textContent).toContain('French Winawer');
-    expect(groups[1].querySelector('th[scope="row"]')?.textContent).toContain(
-      'Italian Giuoco Piano',
-    );
+  it('starts on changed games and lets the user inspect the other games', () => {
+    const page = render({ ...report, matchups: [...report.matchups, unchangedMatchup] }, false);
+    expect(page.textContent).toContain('French Winawer');
+    expect(page.textContent).not.toContain('Italian Giuoco Piano');
+    expect(page.querySelector('.matchup-detail')).toBeNull();
+    page.querySelector<HTMLButtonElement>('.arena-cap button:last-child')!.click();
+    TestBed.tick();
+    expect(page.textContent).toContain('Italian Giuoco Piano');
+    page.querySelectorAll<HTMLButtonElement>('.arena-table .arena-pick')[1].click();
+    TestBed.tick();
+    expect(page.querySelector('a[href="/games/unchanged-base"]')).toBeTruthy();
+    expect(page.querySelector('a[href="/games/base-game"]')).toBeNull();
   });
 
-  it('keeps changed outcomes visible and collapses other matchups behind a counted disclosure', () => {
-    const page = render({
-      ...report,
-      matchups: [
-        ...report.matchups,
-        unchangedMatchup,
-        {
-          ...unchangedMatchup,
-          color: 'BLACK',
-          base: { ...win, gameId: 'unchanged-black-base' },
-          candidate: { ...win, gameId: 'unchanged-black-candidate' },
-        },
-      ],
-    });
-    const otherLink = page.querySelector('a[href="/games/unchanged-base"]');
-    const disclosure = otherLink?.closest('details');
-    expect(disclosure?.open).toBe(false);
-    expect(disclosure?.querySelector('summary')?.textContent).toContain('Show 2 other matchups');
-    expect(page.querySelector('a[href="/games/base-game"]')?.closest('details')).toBeNull();
+  it('surfaces unresolved spend even when the paused game is filtered out', () => {
+    const paused = {
+      ...unchangedMatchup,
+      scoreDelta: null,
+      base: { ...unchangedMatchup.base, status: 'PAUSED', uncertainRequest: true },
+    };
+    const page = render({ ...report, matchups: [...report.matchups, paused] }, false);
+    expect(page.textContent).not.toContain(paused.openingName);
+    const warning = page.querySelector('[role="status"]')!;
+    expect(warning.textContent).toContain('unresolved request');
+    warning.querySelector('button')!.click();
+    TestBed.tick();
+    expect(page.textContent).toContain(paused.openingName);
   });
 
   it('uses a closed inline disclosure for controlled rerun requirements', () => {

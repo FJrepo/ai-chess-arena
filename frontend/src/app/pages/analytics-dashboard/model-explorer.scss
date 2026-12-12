@@ -1,0 +1,61 @@
+:host {
+  // Material tab bodies already establish a scroll container below the toolbar.
+  --arena-sticky-top: 0px;
+  display: block;
+  min-width: 0;
+}
+:host .arena-table th,
+:host .arena-table td {
+  padding-inline: var(--app-space-2);
+}
+.arena-pick {
+  font-size: var(--mat-sys-body-medium-size);
+}
+.arena-pick .arena-note {
+  display: block;
+  font-weight: 400;
+}
+.arena-sort {
+  font-family: var(--app-font-heading);
+  white-space: nowrap;
+  gap: var(--app-space-half);
+}
+.arena-detail .arena-actions {
+  flex-wrap: nowrap;
+}
+.arena-detail strong {
+  min-width: 0;
+}
+.arena-table th:first-child {
+  width: 26%;
+  min-width: 10rem;
+}
+[aria-sort] .arena-sort,
+.best,
+.value {
+  color: var(--mat-sys-primary);
+}
+.best {
+  font-size: var(--app-text-secondary-size);
+}
+td .arena-meter {
+  max-width: 5rem;
+  margin: var(--app-space-1) 0 0 auto;
+  height: var(--app-space-1);
+}
+.value {
+  display: block;
+  font-size: var(--mat-sys-headline-large-size);
+  margin-block: var(--app-space-2);
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--app-divider);
+  margin: var(--app-space-3) 0;
+}
+.arena-meter + .arena-line {
+  margin-top: var(--app-space-2);
+}
+.arena-detail .arena-meter {
+  margin-bottom: var(--app-space-2);
+}

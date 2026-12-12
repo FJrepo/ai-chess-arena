@@ -6,7 +6,7 @@ import {
   PercentPipe,
   TitleCasePipe,
 } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -54,6 +54,45 @@ export class BenchmarkComparisonPage {
   readonly listError = signal('');
   readonly reasonLabel = resultReasonLabel;
 
+  readonly choosing = signal(false);
+  readonly modelFilter = signal('');
+  readonly showAll = signal(false);
+  readonly expanded = signal<BenchmarkComparison['matchups'][number] | null>(null);
+  readonly matched = computed(
+    () => this.report()?.matchups.filter((row) => row.scoreDelta != null) ?? [],
+  );
+  readonly swing = computed(() =>
+    this.matched().reduce((sum, row) => sum + (row.scoreDelta ?? 0), 0),
+  );
+  readonly needsSpendCheck = computed(() =>
+    this.report()?.matchups.some(
+      (row) => row.base.uncertainRequest || row.candidate.uncertainRequest,
+    ),
+  );
+  readonly changedCount = computed(() => this.matched().filter((row) => row.outcomeChanged).length);
+  readonly filtered = computed(
+    () =>
+      this.report()?.matchups.filter(
+        (row) =>
+          (!this.modelFilter() || row.baseModelId === this.modelFilter()) &&
+          (this.showAll() || row.outcomeChanged),
+      ) ?? [],
+  );
+  readonly scale = computed(() =>
+    Math.max(
+      1,
+      ...(this.report()?.models.map((model) =>
+        Math.abs((model.scoreDelta ?? 0) * model.matchedGames),
+      ) ?? []),
+    ),
+  );
+
+  swap(data: BenchmarkComparison): void {
+    this.baseId = data.candidate.id;
+    this.candidateId = data.base.id;
+    this.compare();
+  }
+
   baseId = '';
   candidateId = '';
 
@@ -93,7 +132,13 @@ export class BenchmarkComparisonPage {
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((report) => this.report.set(report));
+      .subscribe((report) => {
+        this.report.set(report);
+        this.choosing.set(false);
+        this.modelFilter.set('');
+        this.expanded.set(null);
+        this.showAll.set(!this.changedCount());
+      });
   }
 
   compare(): void {

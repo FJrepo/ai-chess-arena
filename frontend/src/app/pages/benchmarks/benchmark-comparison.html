@@ -1,13 +1,29 @@
-<div class="desktop-page">
-  <header class="page-hero page-hero-surface">
-    <div class="page-title-block">
-      <a class="back-link" routerLink="/benchmarks">Back to Benchmarks</a>
-      <h1 class="page-title">Compare benchmark runs</h1>
-      <p class="page-subtitle">Performance against this Stockfish setup</p>
+<div class="desktop-page arena-page">
+  <header class="arena-head">
+    <div class="arena-actions">
+      <h1>Compare runs</h1>
+      @if (report()?.comparisonType === 'CONTROLLED_RERUN') {
+        <span class="arena-flag">Controlled rerun</span>
+      }
+    </div>
+    <div class="arena-actions">
+      <a mat-button routerLink="/benchmarks">All runs</a>
+      @if (report()) {
+        <button
+          mat-stroked-button
+          [attr.aria-expanded]="choosing()"
+          (click)="choosing.set(!choosing())"
+        >
+          Choose runs
+        </button>
+      }
     </div>
   </header>
-
-  <section class="panel" aria-label="Choose runs">
+  <section
+    class="panel"
+    aria-label="Choose runs"
+    [hidden]="report() && !choosing() && !reportError() && !loading()"
+  >
     <form class="comparison-controls" (ngSubmit)="compare()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Base run</mat-label>
@@ -49,6 +65,69 @@
   @if (report(); as data) {
     @let controlled = data.comparisonType === 'CONTROLLED_RERUN';
     @let multipleSettings = data.comparisonType === 'MULTIPLE_SETTINGS';
+    <section class="arena-panel arena-pad arena-line" aria-label="Selected runs">
+      <div>
+        <div class="arena-note">
+          Base · {{ data.baseSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}
+        </div>
+        <a [routerLink]="['/benchmarks', data.base.id]"
+          ><strong>{{ data.base.name }}</strong></a
+        >
+      </div>
+      <button class="arena-pill" (click)="swap(data)" [disabled]="loading()">⇅ Swap</button>
+      <div>
+        <div class="arena-note">
+          Candidate · {{ data.candidateSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}
+        </div>
+        <a [routerLink]="['/benchmarks', data.candidate.id]"
+          ><strong>{{ data.candidate.name }}</strong></a
+        >
+      </div>
+      @if (data.comparable) {
+        <div>
+          <div class="arena-note">
+            {{
+              data.settingChanges.length === 1
+                ? data.settingChanges[0].setting + ' changed'
+                : data.settingChanges.length + ' settings changed'
+            }}
+          </div>
+          <strong>
+            @if (matched().length) {
+              {{ changedCount() }} of {{ matched().length }} outcomes changed
+            } @else {
+              No shared scored games
+            }
+          </strong>
+        </div>
+        <div>
+          <div class="arena-note">Δ points</div>
+          <strong class="num">{{
+            matched().length ? (swing() > 0 ? '+' : '') + swing() : '—'
+          }}</strong>
+        </div>
+        <div>
+          <div class="arena-note">Δ run spend</div>
+          <strong class="num"
+            ><ng-container
+              *ngTemplateOutlet="costDelta; context: { $implicit: data.spendDeltaUsd }"
+          /></strong>
+        </div>
+      }
+    </section>
+    @if (data.comparable && needsSpendCheck()) {
+      <div class="arena-inset arena-line" role="status">
+        An unresolved request may be missing from recorded spend.
+        <button class="arena-pill" (click)="showAll.set(true); modelFilter.set('')">
+          Show all games for review
+        </button>
+      </div>
+    }
+    @if (multipleSettings) {
+      <div class="arena-inset" role="alert">
+        Multiple settings differ. Differences cannot be attributed to a single setting.
+      </div>
+    }
     @if (!data.comparable) {
       <section class="panel comparison-state blocked" role="alert" aria-labelledby="incompatible">
         <div class="state-heading">
@@ -65,66 +144,22 @@
         />
       </section>
     } @else {
-      <section
-        class="panel comparison-state"
-        [class.info]="!multipleSettings"
-        [class.warning]="multipleSettings"
-        aria-labelledby="setting-changes"
-      >
-        <div class="state-heading">
-          <div class="state-message">
-            <h2 id="setting-changes">
-              @if (controlled) {
-                Controlled rerun
-              } @else if (multipleSettings) {
-                Multiple settings differ
-              } @else {
-                Comparable runs
-              }
-            </h2>
-            @if (controlled) {
-              <p>The rerun repeats the playing settings or makes one recorded change.</p>
-            } @else if (multipleSettings) {
-              <p>Differences cannot be attributed to a single setting.</p>
-            } @else {
-              <p>The runs share the same matchup conditions.</p>
-            }
-          </div>
-          @if (controlled) {
-            <details class="state-requirements">
-              <summary>Controlled rerun requirements</summary>
-              <p id="controlled-requirements">
-                Playing settings are model IDs, requested effort, legal move hints, chat mode,
-                maximum attempts per move, move time limit, and maximum output tokens. The runs must
-                match on opening suite, seed and lines, Stockfish executable and NNUE weights,
-                search nodes, threads and hash size, Stockfish levels, model colors, and underlying
-                prompt version.
-              </p>
-            </details>
-          }
-        </div>
-        @if (data.settingChanges.length) {
-          <ng-container
-            *ngTemplateOutlet="
-              settingsDiff;
-              context: { $implicit: data.settingChanges, label: 'Run settings changes' }
-            "
-          />
-        }
-      </section>
-
-      <section class="panel" aria-labelledby="score-summary">
-        <div class="summary-heading">
+      <section class="arena-panel" aria-labelledby="score-summary">
+        <div class="summary-heading cdk-visually-hidden">
           <h2 id="score-summary">Score changes</h2>
           <p class="secondary">Deltas are candidate minus base.</p>
         </div>
         @if (data.models.length) {
           <div class="table-scroll">
-            <table class="summary-table" aria-labelledby="score-summary">
+            <table class="summary-table arena-table" aria-labelledby="score-summary">
               <thead>
                 <tr>
                   <th scope="col">Model</th>
+                  <th scope="col" class="align-end">Base pts</th>
+                  <th scope="col" class="align-end">Candidate pts</th>
                   <th scope="col" class="align-end">Score delta (points)</th>
+                  <th scope="col" class="align-end">Base spend</th>
+                  <th scope="col" class="align-end">Candidate spend</th>
                   <th scope="col" class="align-end">Cost delta</th>
                 </tr>
               </thead>
@@ -135,7 +170,17 @@
                       <ng-container
                         *ngTemplateOutlet="modelIdentity; context: { $implicit: model }"
                       />
+                      <div class="arena-note">{{ model.matchedGames }} matched</div>
                     </th>
+                    @for (side of [model.base, model.candidate]; track $index) {
+                      <td class="num">
+                        {{
+                          side.score.scoredGames
+                            ? side.score.points + ' / ' + side.score.scoredGames
+                            : '—'
+                        }}
+                      </td>
+                    }
                     <td class="align-end">
                       @if (model.scoreDelta !== null) {
                         @let swing = model.scoreDelta * model.matchedGames;
@@ -145,7 +190,10 @@
                           [class.higher]="swing > 0"
                           [class.lower]="swing < 0"
                         >
-                          <span class="direction">
+                          <div class="swing-track" aria-hidden="true">
+                            <i [style.width.%]="(50 * (swing < 0 ? -swing : swing)) / scale()"></i>
+                          </div>
+                          <span class="direction cdk-visually-hidden">
                             @if (swing > 0) {
                               <span aria-hidden="true">↑</span> Higher
                             } @else if (swing < 0) {
@@ -156,9 +204,13 @@
                           </span>
                           <span class="score-points">
                             <span class="num">{{ swing > 0 ? '+' : '' }}{{ swingPoints }}</span>
-                            {{ swingPoints === '1' || swingPoints === '-1' ? 'point' : 'points' }}
+                            <span class="cdk-visually-hidden">
+                              {{
+                                swingPoints === '1' || swingPoints === '-1' ? 'point' : 'points'
+                              }}</span
+                            >
                           </span>
-                          <span class="shared-games">
+                          <span class="shared-games cdk-visually-hidden">
                             over <span class="num">{{ model.matchedGames | number }}</span> shared
                             {{ model.matchedGames === 1 ? 'game' : 'games' }}
                           </span>
@@ -171,6 +223,11 @@
                         <span class="secondary">No games scored in both runs</span>
                       }
                     </td>
+                    @for (side of [model.base, model.candidate]; track $index) {
+                      <td class="num">
+                        {{ side.spendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}
+                      </td>
+                    }
                     <td class="num">
                       <ng-container
                         *ngTemplateOutlet="costDelta; context: { $implicit: model.spendDeltaUsd }"
@@ -185,7 +242,7 @@
           <p class="secondary">Choose runs with a shared model or one clear replacement.</p>
         }
         @if (data.unmatchedBaseModels.length || data.unmatchedCandidateModels.length) {
-          <p class="unmatched-note secondary">
+          <p class="arena-foot">
             Unmatched models. Base {{ data.unmatchedBaseModels.join(', ') || '—' }}. Candidate
             {{ data.unmatchedCandidateModels.join(', ') || '—' }}.
           </p>
@@ -193,133 +250,196 @@
       </section>
     }
 
-    <section class="panel" aria-labelledby="run-totals">
-      <h2 id="run-totals">Run spend</h2>
-      <div class="table-scroll">
-        <table aria-labelledby="run-totals">
-          <thead>
-            <tr>
-              <th scope="col">Run</th>
-              <th scope="col" class="align-end">Spend</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">
-                Base · <a [routerLink]="['/benchmarks', data.base.id]">{{ data.base.name }}</a> ·
-                {{ data.base.status | titlecase }}
-              </th>
-              <td class="num">{{ data.baseSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}</td>
-            </tr>
-            <tr>
-              <th scope="row">
-                Candidate ·
-                <a [routerLink]="['/benchmarks', data.candidate.id]">{{ data.candidate.name }}</a> ·
-                {{ data.candidate.status | titlecase }}
-              </th>
-              <td class="num">
-                {{ data.candidateSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}
-              </td>
-            </tr>
-            @if (data.spendDeltaUsd !== null) {
-              <tr>
-                <th scope="row">Cost delta</th>
-                <td class="num">
-                  <ng-container
-                    *ngTemplateOutlet="costDelta; context: { $implicit: data.spendDeltaUsd }"
-                  />
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      @if (data.operationalLimitsNote) {
-        <p class="secondary comparison-footnote">{{ data.operationalLimitsNote }}.</p>
-      }
-    </section>
-
-    @if (data.comparable && data.models.length) {
-      <section class="panel" aria-labelledby="comparison-models">
-        <h2 id="comparison-models">By model</h2>
-        <div class="table-scroll">
-          <table class="detail-table model-detail" aria-labelledby="comparison-models">
-            <colgroup class="model-col"></colgroup>
-            <colgroup class="run-col">
-              <col />
-              <col />
-            </colgroup>
-            <colgroup class="run-col">
-              <col />
-              <col />
-            </colgroup>
-            <colgroup class="delta-col">
-              <col />
-              <col />
-            </colgroup>
+    @if (data.comparable && data.matchups.length) {
+      <section class="arena-panel" aria-labelledby="comparison-matchups">
+        <div class="arena-cap">
+          <h2 id="comparison-matchups">Matched games</h2>
+          <div class="arena-actions">
+            <select
+              class="arena-pill"
+              aria-label="Filter by model"
+              [ngModel]="modelFilter()"
+              (ngModelChange)="modelFilter.set($event)"
+            >
+              <option value="">All models</option>
+              @for (m of data.models; track m.baseModelId) {
+                <option [value]="m.baseModelId">
+                  {{ m.baseModelId }}
+                  @if (m.baseModelId !== m.candidateModelId) {
+                    → {{ m.candidateModelId }}
+                  }
+                </option>
+              }
+            </select>
+            <button
+              class="arena-pill"
+              [attr.aria-pressed]="!showAll()"
+              (click)="showAll.set(false)"
+            >
+              Changed only
+            </button>
+            <button class="arena-pill" [attr.aria-pressed]="showAll()" (click)="showAll.set(true)">
+              All games
+            </button>
+          </div>
+        </div>
+        <div class="arena-scroll">
+          <table class="arena-table" aria-labelledby="comparison-matchups">
             <thead>
               <tr>
-                <th scope="col" rowspan="2">Model</th>
-                <th scope="colgroup" colspan="2" class="group-start">Base run</th>
-                <th scope="colgroup" colspan="2" class="group-start">Candidate run</th>
-                <th scope="colgroup" colspan="2" class="group-start align-end">Delta</th>
-              </tr>
-              <tr>
-                <th scope="col" class="group-start align-end">Results</th>
-                <th scope="col" class="align-end">Telemetry</th>
-                <th scope="col" class="group-start align-end">Results</th>
-                <th scope="col" class="align-end">Telemetry</th>
-                <th scope="col" class="group-start align-end">
-                  Score rate change (percentage points)
-                </th>
-                <th scope="col" class="align-end">Cost</th>
+                <th>Model</th>
+                <th>Opening</th>
+                <th>Elo</th>
+                <th>Side</th>
+                <th>Base → Candidate</th>
+                <th class="num">Δ points</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              @for (model of data.models; track model.baseModelId) {
+              @for (row of filtered(); track row) {
                 <tr>
-                  <th scope="row" class="model-identity">
-                    <ng-container
-                      *ngTemplateOutlet="modelIdentity; context: { $implicit: model }"
-                    />
-                    @if (model.base.resolvedModelIds.length) {
-                      <small class="secondary">
-                        Base resolved to {{ model.base.resolvedModelIds.join(', ') }}
-                      </small>
-                    }
-                    @if (model.candidate.resolvedModelIds.length) {
-                      <small class="secondary">
-                        Candidate resolved to {{ model.candidate.resolvedModelIds.join(', ') }}
-                      </small>
-                    }
+                  <th scope="row">
+                    <ng-container *ngTemplateOutlet="modelIdentity; context: { $implicit: row }" />
                   </th>
-                  @for (side of [model.base, model.candidate]; track $index) {
-                    <td class="group-start align-end">
-                      <ng-container *ngTemplateOutlet="modelSide; context: { $implicit: side }" />
-                    </td>
-                    <td class="align-end">
-                      <ng-container
-                        *ngTemplateOutlet="telemetry; context: { $implicit: side.telemetry }"
-                      />
-                    </td>
-                  }
-                  <td class="group-start align-end">
-                    @if (model.scoreDelta !== null) {
-                      <span class="num">
-                        {{ model.scoreDelta > 0 ? '+' : ''
-                        }}{{ model.scoreDelta * 100 | number: '1.0-2' }}
-                      </span>
-                      <abbr title="percentage points">pp</abbr>
-                      <small class="secondary">
-                        <span class="num">{{ model.matchedGames | number }}</span> matched
-                      </small>
-                    } @else {
-                      <span class="secondary" title="No games scored in both runs">—</span>
+                  <td>{{ row.openingName }}</td>
+                  <td>{{ row.targetStrength }}</td>
+                  <td>{{ row.color | titlecase }}</td>
+                  <td>
+                    {{ resultLabel(row.base) }} → {{ resultLabel(row.candidate) }}
+                    @if (row.base.uncertainRequest || row.candidate.uncertainRequest) {
+                      <span class="arena-flag warn">Check spend</span>
                     }
                   </td>
                   <td class="num">
+                    {{
+                      row.scoreDelta === null
+                        ? '—'
+                        : (row.scoreDelta > 0 ? '+' : '') + row.scoreDelta
+                    }}
+                  </td>
+                  <td>
+                    <button
+                      class="arena-pick"
+                      [attr.aria-expanded]="expanded() === row"
+                      (click)="expanded.set(expanded() === row ? null : row)"
+                    >
+                      Details {{ expanded() === row ? '⌃' : '›' }}
+                    </button>
+                  </td>
+                </tr>
+                @if (expanded() === row) {
+                  <tr>
+                    <td colspan="7">
+                      <ng-container
+                        *ngTemplateOutlet="
+                          matchupTable;
+                          context: { $implicit: [row], label: 'Game details' }
+                        "
+                      />
+                    </td>
+                  </tr>
+                }
+              } @empty {
+                <tr>
+                  <td colspan="7">No outcomes changed for this selection.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="arena-foot">
+          Changes are candidate minus base. Points compare games scored in both runs. Spend includes
+          all recorded costs.
+        </div>
+      </section>
+    }
+    <details class="arena-panel arena-disclosure">
+      <summary>Run spend, settings and model telemetry</summary>
+      @if (data.comparable) {
+        <section
+          class="panel comparison-state"
+          [class.info]="!multipleSettings"
+          [class.warning]="multipleSettings"
+          aria-labelledby="setting-changes"
+        >
+          <div class="state-heading">
+            <div class="state-message">
+              <h2 id="setting-changes">
+                @if (controlled) {
+                  Controlled rerun
+                } @else if (multipleSettings) {
+                  Multiple settings differ
+                } @else {
+                  Comparable runs
+                }
+              </h2>
+              @if (controlled) {
+                <p>The rerun repeats the playing settings or makes one recorded change.</p>
+              } @else if (multipleSettings) {
+                <p>Differences cannot be attributed to a single setting.</p>
+              } @else {
+                <p>The runs share the same matchup conditions.</p>
+              }
+            </div>
+            @if (controlled) {
+              <details class="state-requirements">
+                <summary>Controlled rerun requirements</summary>
+                <p id="controlled-requirements">
+                  Playing settings are model IDs, requested effort, legal move hints, chat mode,
+                  maximum attempts per move, move time limit, and maximum output tokens. The runs
+                  must match on opening suite, seed and lines, Stockfish executable and NNUE
+                  weights, search nodes, threads and hash size, Stockfish levels, model colors, and
+                  underlying prompt version.
+                </p>
+              </details>
+            }
+          </div>
+          @if (data.settingChanges.length) {
+            <ng-container
+              *ngTemplateOutlet="
+                settingsDiff;
+                context: { $implicit: data.settingChanges, label: 'Run settings changes' }
+              "
+            />
+          }
+        </section>
+      }
+      <section class="panel" aria-labelledby="run-totals">
+        <h2 id="run-totals">Run spend</h2>
+        <div class="table-scroll">
+          <table aria-labelledby="run-totals">
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col" class="align-end">Spend</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  Base · <a [routerLink]="['/benchmarks', data.base.id]">{{ data.base.name }}</a> ·
+                  {{ data.base.status | titlecase }}
+                </th>
+                <td class="num">{{ data.baseSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  Candidate ·
+                  <a [routerLink]="['/benchmarks', data.candidate.id]">{{ data.candidate.name }}</a>
+                  ·
+                  {{ data.candidate.status | titlecase }}
+                </th>
+                <td class="num">
+                  {{ data.candidateSpendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}
+                </td>
+              </tr>
+              @if (data.spendDeltaUsd !== null) {
+                <tr>
+                  <th scope="row">Cost delta</th>
+                  <td class="num">
                     <ng-container
-                      *ngTemplateOutlet="costDelta; context: { $implicit: model.spendDeltaUsd }"
+                      *ngTemplateOutlet="costDelta; context: { $implicit: data.spendDeltaUsd }"
                     />
                   </td>
                 </tr>
@@ -327,42 +447,102 @@
             </tbody>
           </table>
         </div>
+        @if (data.operationalLimitsNote) {
+          <p class="secondary comparison-footnote">{{ data.operationalLimitsNote }}.</p>
+        }
       </section>
-    }
 
-    @if (data.comparable && data.matchups.length) {
-      @let changed = data.matchups.filter((row) => row.outcomeChanged);
-      @let other = data.matchups.filter((row) => !row.outcomeChanged);
-      <section class="panel" aria-labelledby="comparison-matchups">
-        <h2 id="comparison-matchups">By matchup</h2>
-        @if (changed.length) {
-          <p class="secondary matchup-note">Largest point swings first.</p>
-          <ng-container
-            *ngTemplateOutlet="
-              matchupTable;
-              context: { $implicit: changed, label: 'Changed outcomes' }
-            "
-          />
-        } @else {
-          <p class="secondary matchup-note">No scored outcomes changed.</p>
-        }
-        @if (other.length) {
-          <details class="other-matchups">
-            <summary>
-              <span class="hide-matchups">Hide</span><span class="show-matchups">Show</span>
-              {{ other.length | number }} other
-              {{ other.length === 1 ? 'matchup' : 'matchups' }}
-            </summary>
-            <ng-container
-              *ngTemplateOutlet="
-                matchupTable;
-                context: { $implicit: other, label: 'Other matchups' }
-              "
-            />
-          </details>
-        }
-      </section>
-    }
+      @if (data.comparable && data.models.length) {
+        <section class="panel" aria-labelledby="comparison-models">
+          <h2 id="comparison-models">By model</h2>
+          <div class="table-scroll">
+            <table class="detail-table model-detail" aria-labelledby="comparison-models">
+              <colgroup class="model-col"></colgroup>
+              <colgroup class="run-col">
+                <col />
+                <col />
+              </colgroup>
+              <colgroup class="run-col">
+                <col />
+                <col />
+              </colgroup>
+              <colgroup class="delta-col">
+                <col />
+                <col />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col" rowspan="2">Model</th>
+                  <th scope="colgroup" colspan="2" class="group-start">Base run</th>
+                  <th scope="colgroup" colspan="2" class="group-start">Candidate run</th>
+                  <th scope="colgroup" colspan="2" class="group-start align-end">Delta</th>
+                </tr>
+                <tr>
+                  <th scope="col" class="group-start align-end">Results</th>
+                  <th scope="col" class="align-end">Telemetry</th>
+                  <th scope="col" class="group-start align-end">Results</th>
+                  <th scope="col" class="align-end">Telemetry</th>
+                  <th scope="col" class="group-start align-end">
+                    Score rate change (percentage points)
+                  </th>
+                  <th scope="col" class="align-end">Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of data.models; track model.baseModelId) {
+                  <tr>
+                    <th scope="row" class="model-identity">
+                      <ng-container
+                        *ngTemplateOutlet="modelIdentity; context: { $implicit: model }"
+                      />
+                      @if (model.base.resolvedModelIds.length) {
+                        <small class="secondary">
+                          Base resolved to {{ model.base.resolvedModelIds.join(', ') }}
+                        </small>
+                      }
+                      @if (model.candidate.resolvedModelIds.length) {
+                        <small class="secondary">
+                          Candidate resolved to {{ model.candidate.resolvedModelIds.join(', ') }}
+                        </small>
+                      }
+                    </th>
+                    @for (side of [model.base, model.candidate]; track $index) {
+                      <td class="group-start align-end">
+                        <ng-container *ngTemplateOutlet="modelSide; context: { $implicit: side }" />
+                      </td>
+                      <td class="align-end">
+                        <ng-container
+                          *ngTemplateOutlet="telemetry; context: { $implicit: side.telemetry }"
+                        />
+                      </td>
+                    }
+                    <td class="group-start align-end">
+                      @if (model.scoreDelta !== null) {
+                        <span class="num">
+                          {{ model.scoreDelta > 0 ? '+' : ''
+                          }}{{ model.scoreDelta * 100 | number: '1.0-2' }}
+                        </span>
+                        <abbr title="percentage points">pp</abbr>
+                        <small class="secondary">
+                          <span class="num">{{ model.matchedGames | number }}</span> matched
+                        </small>
+                      } @else {
+                        <span class="secondary" title="No games scored in both runs">—</span>
+                      }
+                    </td>
+                    <td class="num">
+                      <ng-container
+                        *ngTemplateOutlet="costDelta; context: { $implicit: model.spendDeltaUsd }"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </details>
   }
 </div>
 

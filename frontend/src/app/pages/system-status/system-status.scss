@@ -1,296 +1,61 @@
-@use '@angular/material' as mat;
-
-:host {
+.arena-page {
+  --arena-detail-width: 54%;
+}
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: var(--mat-sys-title-large-size);
+}
+.summary p {
+  margin-top: var(--app-space-1);
+  font: var(--mat-sys-body-medium);
+}
+.healthy {
+  background: var(--app-success-fill);
+  border-color: var(--app-success-border);
+}
+.issue {
+  background: var(--app-warning-fill);
+  border-color: var(--app-warning-border);
+}
+.summary p span + span {
+  margin-left: var(--app-space-4);
+}
+.service {
+  cursor: pointer;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  padding: var(--app-space-4);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--app-space-4);
+  align-items: center;
+  min-height: calc(var(--app-toolbar-height) + var(--app-page-gap));
+}
+.service .arena-note {
   display: block;
+  margin-top: var(--app-space-1);
 }
-
-.system-page {
-  display: grid;
-  gap: 20px;
-}
-
-// Compact operator header: title block left, Refresh right.
-.system-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
-  padding: 4px 4px 0;
-}
-
-.system-header-copy {
-  display: grid;
-  gap: 4px;
-}
-
-.system-kicker {
-  font-size: var(--app-text-secondary-size);
-  line-height: var(--mat-sys-label-medium-line-height);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--mat-sys-primary);
-}
-
-.system-title {
-  margin: 0;
-  font-size: var(--mat-sys-headline-small-size);
-  line-height: var(--mat-sys-headline-small-line-height);
-  letter-spacing: 0;
-  text-wrap: balance;
-}
-
-.system-subtitle {
-  margin: 2px 0 0;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
-  text-wrap: balance;
-}
-
-.system-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.loading-state,
-.error-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
-  border-radius: var(--app-surface-radius-md);
-  border: 1px solid var(--app-card-border);
-  background: var(--app-card-bg);
-}
-
-.error-card {
-  color: var(--mat-sys-error);
-  border-color: color-mix(in srgb, var(--mat-sys-error) 45%, transparent);
-}
-
-// Shared card surface for the status cards and the troubleshooting card.
-.status-card {
-  @include mat.card-overrides(
-    (
-      outlined-container-color: var(--app-card-bg),
-      outlined-outline-color: var(--app-card-border),
-      outlined-container-shape: var(--app-surface-radius-md),
-    )
-  );
-  box-shadow: var(--app-card-shadow);
-
-  mat-card-content {
-    padding: 20px 22px;
-  }
-}
-
-// Three status cards share one structure: header / summary / footer rows aligned
-// across the cards through subgrid, the footer always below a divider.
-.status-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 18px;
-  row-gap: 0;
-
-  .status-card {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    row-gap: 0;
-  }
-
-  mat-card-content {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    row-gap: 12px;
-  }
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-
-  h2 {
-    margin: 4px 0 0;
-    font-size: var(--mat-sys-title-large-size);
-    line-height: var(--mat-sys-title-large-line-height);
-    letter-spacing: 0;
-  }
-}
-
-.card-kicker {
-  font: var(--mat-sys-label-medium);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.card-summary {
-  margin: 0;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface);
-}
-
-.card-footer {
-  margin: 4px 0 0;
-  padding-top: 14px;
+.service + .service,
+details + details {
   border-top: 1px solid var(--app-divider);
 }
-
-.operator-note {
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
+.service[aria-pressed='true'] {
+  background: var(--arena-selected);
+  box-shadow: inset var(--app-space-1) 0 var(--mat-sys-primary);
 }
-
-.meta-list {
-  display: grid;
-  align-content: start;
-  gap: 8px;
+.service:hover {
+  background: var(--app-row-hover);
 }
-
-.meta-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  font: var(--mat-sys-body-medium);
-
-  span {
-    color: var(--mat-sys-on-surface-variant);
-  }
-
-  strong {
-    font-weight: 500;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
+app-openrouter-settings[hidden] {
+  display: none;
 }
-
-mat-chip {
-  flex: none;
-  height: 26px;
-  text-transform: capitalize;
-  letter-spacing: 0;
-
-  @include mat.chips-overrides(
-    (
-      container-shape-radius: 999px,
-      outline-width: 1px,
-      label-text-size: 0.75rem,
-      label-text-weight: 600,
-      label-text-tracking: 0.01em,
-    )
-  );
-
-  &.healthy {
-    background: var(--app-success-fill);
-
-    @include mat.chips-overrides(
-      (
-        outline-color: var(--app-success-border),
-        label-text-color: var(--app-success-text),
-      )
-    );
-  }
-
-  &.degraded {
-    background: var(--app-warning-fill);
-
-    @include mat.chips-overrides(
-      (
-        outline-color: var(--app-warning-border),
-        label-text-color: var(--app-warning-text),
-      )
-    );
-  }
-}
-
-// Troubleshooting spans the page as one card with the two cases side by side.
-.troubleshooting-title {
-  margin: 0 0 14px;
-  font-size: var(--mat-sys-title-medium-size);
-  line-height: var(--mat-sys-title-medium-line-height);
-  letter-spacing: 0;
-}
-
-.troubleshooting-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-}
-
-.troubleshooting-item {
-  h3 {
-    margin: 0 0 6px;
-    font-size: var(--mat-sys-title-small-size);
-    line-height: var(--mat-sys-title-small-line-height);
-    letter-spacing: 0;
-    color: var(--mat-sys-on-surface);
-  }
-
-  p {
-    margin: 0;
-    font: var(--mat-sys-body-medium);
-    color: var(--mat-sys-on-surface-variant);
-  }
-
-  & + & {
-    padding-left: 32px;
-    border-left: 1px solid var(--app-divider);
-  }
-}
-
-code {
-  padding: 1px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--app-divider);
-  background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
-  color: var(--mat-sys-on-surface);
-  font-family:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
-    monospace;
-  font-size: 0.86em;
-  white-space: nowrap;
-}
-
-@media (max-width: 1100px) {
-  .status-grid {
-    grid-template-columns: 1fr;
-    row-gap: 18px;
-
-    .status-card,
-    mat-card-content {
-      grid-row: auto;
-      grid-template-rows: none;
-    }
-  }
-
-  .troubleshooting-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  .troubleshooting-item + .troubleshooting-item {
-    padding-left: 0;
-    padding-top: 20px;
-    border-left: 0;
-    border-top: 1px solid var(--app-divider);
-  }
-}
-
-@media (max-width: 760px) {
-  .system-header {
-    grid-template-columns: 1fr;
-  }
-
-  .meta-row {
-    flex-direction: column;
-    gap: 4px;
-
-    strong {
-      text-align: left;
-    }
-  }
+details p {
+  padding: 0 var(--app-space-4) var(--app-space-4);
 }

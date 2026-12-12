@@ -1,0 +1,85 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-space-4);
+}
+.arena-grid {
+  --arena-detail-width: 52%;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+}
+.facts div {
+  flex: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--app-space-2);
+  padding: var(--app-space-4);
+  font-size: var(--mat-sys-body-medium-size);
+}
+.facts div + div {
+  border-left: 1px solid var(--app-divider);
+}
+.arena-pick .arena-note {
+  display: block;
+  font-weight: 400;
+}
+.level {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) 6rem;
+  gap: var(--app-space-3);
+  align-items: center;
+  font-size: var(--mat-sys-body-medium-size);
+}
+.level .num {
+  text-align: end;
+}
+.pick-row th {
+  max-width: 14rem;
+}
+.arena-meter {
+  margin-top: var(--app-space-1);
+}
+:host .arena-table th,
+:host .arena-table td {
+  padding: var(--app-space-2);
+}
+:host .matrix th:not(:first-child),
+:host .matrix td:not(:last-child) {
+  text-align: center;
+  white-space: nowrap;
+}
+:host .matrix td {
+  padding: var(--app-space-1);
+  vertical-align: middle;
+}
+:host .matrix a {
+  display: block;
+  padding: var(--app-space-2);
+  font: var(--mat-sys-label-large);
+  font-family: var(--app-font-numeric);
+  background: var(--mat-sys-surface-container-high);
+  text-decoration: none;
+  border-radius: var(--app-space-1);
+  color: inherit;
+}
+:host .matrix a:is([data-state='Win'], [data-state='Win by forfeit']) {
+  background: var(--app-success-fill);
+  color: var(--app-success-text);
+}
+:host .matrix a:is([data-state='Loss'], [data-state='Forfeit loss']) {
+  background: var(--app-error-fill);
+  color: var(--mat-sys-error);
+}
+:host .matrix a[data-state='Paused'] {
+  background: var(--app-warning-fill);
+  color: var(--app-warning-text);
+}
+:host .matrix a:hover {
+  outline: var(--app-rule-width) solid var(--app-accent-info);
+}
+tfoot {
+  border-top: 1px solid var(--app-divider);
+}

@@ -1,9 +1,8 @@
+import { RouterLink } from '@angular/router';
 import { OpenRouterSettings } from '../../components/openrouter-settings/openrouter-settings';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { finalize } from 'rxjs';
@@ -18,10 +17,9 @@ export type StatusTone = 'healthy' | 'degraded' | 'unknown';
   selector: 'app-system-status',
   standalone: true,
   imports: [
+    RouterLink,
     OpenRouterSettings,
     MatButtonModule,
-    MatCardModule,
-    MatChipsModule,
     MatIconModule,
     MatProgressSpinnerModule,
     DatePipe,
@@ -65,6 +63,40 @@ export class SystemStatus implements OnInit {
     this.openRouterValidationUnknown() ? 'validation unknown' : this.openRouterTone(),
   );
   stockfishTone = computed(() => this.dependencyTone(this.status()?.stockfishAvailable));
+
+  readonly selected = signal<'backend' | 'provider' | 'engine'>('provider');
+  readonly services = computed(
+    () =>
+      [
+        {
+          id: 'backend',
+          label: 'Backend API',
+          icon: 'dns',
+          note: 'Version ' + this.backendVersion(),
+          tone: this.loading() ? 'unknown' : this.statusTone(this.backendReachable()),
+          state: this.loading() ? 'Checking' : this.statusLabel(this.backendReachable()),
+        },
+        {
+          id: 'provider',
+          label: 'OpenRouter',
+          icon: 'key',
+          note: this.openRouterSummary(),
+          tone: this.openRouterTone(),
+          state: this.openRouterLabel(),
+        },
+        {
+          id: 'engine',
+          label: 'Stockfish',
+          icon: 'memory',
+          note: 'Evaluation and local play',
+          tone: this.stockfishTone(),
+          state: this.dependencyLabel(this.stockfishTone(), 'Ready', 'Unavailable'),
+        },
+      ] as const,
+  );
+  readonly healthyCount = computed(
+    () => this.services().filter((item) => item.tone === 'healthy').length,
+  );
 
   constructor(
     private api: ApiService,

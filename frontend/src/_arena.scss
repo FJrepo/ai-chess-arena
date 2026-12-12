@@ -1,0 +1,242 @@
+@use '@angular/material' as mat;
+
+// Shared desktop layout for setup, reports and individual service details.
+.arena-page {
+  --arena-panel-radius: var(--app-banner-radius);
+  --arena-control-height: var(--app-game-control-size);
+  --arena-detail-width: clamp(340px, 33%, 465px);
+  --arena-row-height: calc(var(--app-toolbar-height) + var(--app-space-1));
+  --arena-sticky-top: calc(var(--app-toolbar-height) + var(--app-space-4));
+  --arena-selected: color-mix(in srgb, var(--mat-sys-primary) 10%, var(--app-card-bg));
+  gap: var(--app-space-4);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  .arena-head,
+  .arena-cap,
+  .arena-line,
+  .arena-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    flex-wrap: wrap;
+  }
+  .arena-head,
+  .arena-cap,
+  .arena-line {
+    justify-content: space-between;
+  }
+  .arena-head {
+    min-height: var(--app-board-control-size);
+    h1 {
+      margin: 0;
+      font-size: var(--mat-sys-headline-medium-size);
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+    }
+  }
+  .arena-actions {
+    gap: var(--app-space-2);
+    min-width: 0;
+  }
+  .arena-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--arena-detail-width);
+    align-items: start;
+    gap: var(--app-space-4);
+    min-width: 0;
+    @media (max-width: 1099px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .arena-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-4);
+    min-width: 0;
+  }
+  .arena-panel {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    background: var(--app-card-bg);
+    border-radius: var(--arena-panel-radius);
+    border: 1px solid var(--app-card-border);
+    box-shadow: var(--app-card-shadow);
+  }
+  .arena-pad {
+    padding: var(--app-space-4);
+  }
+  .arena-cap {
+    padding: var(--app-space-2) var(--app-space-4);
+    min-height: var(--app-toolbar-height);
+    border-bottom: 1px solid var(--app-divider);
+    h2,
+    h3 {
+      font-size: var(--mat-sys-title-large-size);
+      line-height: 1.2;
+      margin: 0;
+    }
+  }
+  .arena-note,
+  .arena-foot {
+    font-size: var(--app-text-secondary-size);
+    color: var(--mat-sys-on-surface-variant);
+    line-height: 1.45;
+  }
+  .arena-foot {
+    border-top: 1px solid var(--app-divider);
+    padding: var(--app-space-3) var(--app-space-4);
+  }
+  .arena-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-space-1);
+    font-size: var(--app-text-secondary-size);
+    font-weight: 600;
+    background: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface-variant);
+    &.ok {
+      background: var(--app-success-fill);
+      color: var(--app-success-text);
+    }
+    &.warn {
+      color: var(--app-warning-text);
+      background: var(--app-warning-fill);
+    }
+  }
+  .arena-inset {
+    border-radius: var(--app-space-2);
+    padding: var(--app-space-3);
+    background: var(--mat-sys-surface-container-low);
+  }
+  .arena-scroll {
+    overflow: auto;
+    min-width: 0;
+  }
+  .arena-table {
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--mat-sys-body-medium);
+    text-align: left;
+    th,
+    td {
+      padding: var(--app-space-2) var(--app-space-3);
+      vertical-align: middle;
+    }
+    thead th {
+      background: var(--mat-sys-surface-container-low);
+      color: var(--mat-sys-on-surface-variant);
+      font-weight: 550;
+    }
+    tbody tr + tr {
+      border-top: 1px solid var(--app-divider);
+    }
+    tbody td.num {
+      white-space: nowrap;
+    }
+    .pick-row {
+      cursor: pointer;
+      height: var(--arena-row-height);
+      &:hover > * {
+        background: var(--app-row-hover);
+      }
+      &.selected > * {
+        background: var(--arena-selected);
+      }
+      &.selected > :first-child {
+        box-shadow: inset var(--app-space-1) 0 var(--mat-sys-primary);
+      }
+    }
+  }
+  .arena-pick,
+  .arena-sort {
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+  .arena-sort {
+    gap: var(--app-space-1);
+  }
+  .arena-pill {
+    cursor: pointer;
+    background: var(--app-card-bg);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--app-space-2);
+    color: inherit;
+    min-height: var(--arena-control-height);
+    padding: var(--app-space-1) var(--app-space-3);
+    font: var(--mat-sys-label-large);
+    &:hover,
+    &[aria-pressed='true'] {
+      border-color: var(--mat-sys-primary);
+      color: var(--mat-sys-primary);
+      background: var(--arena-selected);
+    }
+  }
+  .arena-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
+  }
+  .arena-meter {
+    display: flex;
+    overflow: hidden;
+    height: var(--app-space-2);
+    border-radius: var(--app-space-1);
+    background: var(--app-divider);
+    > i {
+      display: block;
+      background: var(--mat-sys-primary);
+    }
+    > i.alt {
+      background: var(--app-accent-info);
+    }
+    > i.draw {
+      background: var(--mat-sys-outline);
+    }
+  }
+  .arena-detail {
+    position: sticky;
+    top: var(--arena-sticky-top);
+    @media (max-width: 1099px) {
+      position: static;
+    }
+  }
+  .arena-disclosure > summary {
+    cursor: pointer;
+    padding: var(--app-space-3) var(--app-space-4);
+    font-weight: 600;
+    color: var(--mat-sys-primary);
+  }
+  .arena-fields {
+    @include mat.form-field-density(-3);
+    mat-form-field {
+      min-width: 0;
+    }
+  }
+  .arena-kv {
+    display: flex;
+    gap: var(--app-space-2);
+    justify-content: space-between;
+    align-items: baseline;
+    font: var(--mat-sys-body-medium);
+    padding-block: var(--app-space-2);
+    .num {
+      text-align: end;
+    }
+  }
+}

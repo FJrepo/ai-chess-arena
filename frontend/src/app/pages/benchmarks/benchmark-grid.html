@@ -1,0 +1,200 @@
+@let data = report();
+<div class="arena-panel facts">
+  <div>
+    Scored <b class="num">{{ scored() }} / {{ planned() }}</b>
+  </div>
+  <div>
+    Spent
+    <b class="num"
+      >{{ data.spendUsd | currency: 'USD' : 'symbol' : '1.2-8' }} / ${{ data.budgetUsd }}</b
+    >
+  </div>
+  <div>
+    Effort
+    <b>{{
+      data.reasoningEffort === 'default' ? 'Model default' : effortLabel(data.reasoningEffort)
+    }}</b>
+  </div>
+  <div>
+    Hints <b>{{ data.legalMoveHints ? 'On' : 'Off' }}</b>
+  </div>
+  <div>
+    Chat <b>{{ data.chatMode | titlecase }}</b>
+  </div>
+</div>
+@if (selected(); as current) {
+  <div class="arena-grid">
+    <div class="arena-stack">
+      <section class="arena-panel">
+        <div class="arena-cap">
+          <h2>Model results</h2>
+          <span class="arena-note">Select a model</span>
+        </div>
+        <div class="arena-scroll">
+          <table class="arena-table" aria-label="Select model results">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">Points</th>
+                <th class="num">W / D / L</th>
+                <th class="num">Spend</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of data.models; track m.modelId) {
+                @let score = m.overall;
+                <tr
+                  class="pick-row"
+                  [class.selected]="current === m"
+                  (click)="selectedId.set(m.modelId)"
+                >
+                  <th scope="row">
+                    <button
+                      class="arena-pick"
+                      [attr.aria-pressed]="current === m"
+                      (click)="$event.stopPropagation(); selectedId.set(m.modelId)"
+                    >
+                      <app-provider-logo [modelId]="m.modelId.replace('~', '')" /><span
+                        >{{ m.modelId
+                        }}<span class="arena-note"
+                          >{{ score.scoredGames }} of {{ gamesPerModel() }} scored</span
+                        >
+                        @if (incomplete(m) || score.forfeits) {
+                          <span class="arena-note"
+                            >{{ incomplete(m) }} incomplete
+                            {{ incomplete(m) === 1 ? 'pair' : 'pairs' }} ·
+                            {{ score.forfeits }} forfeits</span
+                          >
+                        }
+                      </span>
+                    </button>
+                  </th>
+                  <td class="num">
+                    @if (score.scoredGames) {
+                      {{ score.points }} / {{ score.scoredGames }}
+                      <div class="arena-meter">
+                        <i [style.width.%]="(100 * score.points) / score.scoredGames"></i>
+                      </div>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="num">{{ score.wins }} / {{ score.draws }} / {{ score.losses }}</td>
+                  <td class="num">{{ m.spendUsd | currency: 'USD' : 'symbol' : '1.2-8' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="arena-foot">
+          Performance against this Stockfish setup. A win scores 1 point, a draw ½. Only scored
+          games count.
+        </div>
+      </section>
+      <section class="arena-panel">
+        <div class="arena-cap">
+          <strong>{{ current.modelId }} · By level</strong
+          ><span
+            class="arena-flag"
+            [class.warn]="incomplete(current)"
+            [class.ok]="!incomplete(current)"
+            >{{
+              incomplete(current)
+                ? incomplete(current) +
+                  (incomplete(current) === 1 ? ' incomplete pair' : ' incomplete pairs')
+                : 'All pairs complete'
+            }}</span
+          >
+        </div>
+        <div class="arena-pad arena-stack">
+          @for (level of levels(); track level.target) {
+            <div class="level">
+              <span>{{ level.target }} Elo</span>
+              <div class="arena-meter">
+                <i
+                  [class.alt]="!$first"
+                  [style.width.%]="level.games ? (level.points * 100) / level.games : 0"
+                ></i>
+              </div>
+              <b class="num">{{ level.games ? level.points + ' / ' + level.games : '—' }}</b>
+            </div>
+          }
+        </div>
+        <div class="arena-foot">
+          {{ current.overall.forfeits }} forfeit losses · Both colors at each level
+        </div>
+      </section>
+    </div>
+    <section class="arena-panel arena-detail">
+      <div class="arena-cap">
+        <div class="arena-actions">
+          <app-provider-logo [modelId]="current.modelId.replace('~', '')" /><strong>{{
+            current.modelId
+          }}</strong>
+        </div>
+        <span class="arena-note">Opening results · Model side</span>
+      </div>
+      <div class="arena-scroll">
+        <table class="arena-table matrix">
+          <thead>
+            <tr>
+              <th>Opening</th>
+              @for (col of columns(); track $index) {
+                <th>{{ col.target }} · {{ col.color === 'WHITE' ? 'W' : 'B' }}</th>
+              }
+              <th class="num">Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of matrix(); track r.opening.id) {
+              <tr>
+                <th scope="row" [title]="r.opening.moves.join(' ')">{{ r.opening.name }}</th>
+                @for (cell of r.cells; track $index) {
+                  <td>
+                    @if (cell.game?.id) {
+                      <a
+                        [routerLink]="['/games', cell.game?.id]"
+                        [title]="cell.description"
+                        [attr.aria-label]="cell.description"
+                        [attr.data-state]="cell.label"
+                        >{{ cell.mark }}</a
+                      >
+                    } @else {
+                      —
+                    }
+                  </td>
+                }
+                <td class="num">{{ r.games ? r.points + ' / ' + r.games : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Points</th>
+              @for (col of columns(); track $index) {
+                <td class="num">
+                  @if (col.score?.scoredGames) {
+                    {{ col.score?.points }} / {{ col.score?.scoredGames }}
+                  } @else {
+                    —
+                  }
+                </td>
+              }
+              <td class="num">
+                {{
+                  current.overall.scoredGames
+                    ? current.overall.points + ' / ' + current.overall.scoredGames
+                    : '—'
+                }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="arena-foot">
+        Select a result to open the game. W / B = model color.<br />1 win · ½ draw · 0 loss · F
+        forfeit loss · Ⅱ paused · – waiting · × cancelled · — missing
+      </div>
+    </section>
+  </div>
+}

@@ -1,138 +1,139 @@
-<div class="system-page desktop-page">
-  <header class="system-header">
-    <div class="system-header-copy">
-      <span class="system-kicker">System Status</span>
-      <h1 class="system-title">Operator visibility for the running stack</h1>
-      <p class="system-subtitle">
-        Check whether the backend is reachable, whether OpenRouter is configured, and whether
-        Stockfish is available for live evaluation.
-      </p>
+<main class="desktop-page arena-page">
+  <header class="arena-head">
+    <div class="arena-actions">
+      <h1>System status</h1>
+      @if (status(); as current) {
+        <span class="arena-note">Checked {{ current.checkedAt | date: 'medium' }}</span>
+      }
     </div>
-
     <div class="system-header-actions">
-      <button
-        mat-flat-button
-        color="primary"
-        (click)="refresh(); settings.refresh()"
-        [disabled]="loading()"
-      >
-        <mat-icon>refresh</mat-icon>
-        Refresh
+      <button mat-stroked-button (click)="refresh(); settings.refresh()" [disabled]="loading()">
+        <mat-icon>refresh</mat-icon>Refresh
       </button>
     </div>
   </header>
-
-  @if (loading() && !status()) {
-    <div class="loading-state">
-      <mat-spinner diameter="40"></mat-spinner>
-      <span>Loading system status...</span>
+  <section
+    class="arena-panel arena-pad arena-line summary"
+    role="status"
+    [class.healthy]="healthyCount() === 3"
+    [class.issue]="healthyCount() !== 3 && !loading()"
+  >
+    <div class="arena-actions">
+      <mat-icon>{{ loading() ? 'sync' : healthyCount() === 3 ? 'check_circle' : 'info' }}</mat-icon>
+      <div>
+        <h2>
+          {{
+            loading()
+              ? 'Checking services…'
+              : healthyCount() === 3
+                ? 'All services healthy'
+                : 'Check service status'
+          }}
+        </h2>
+        @if (error()) {
+          <p role="alert">{{ error() }}</p>
+        } @else if (!loading() && healthyCount() < 3) {
+          <p>
+            @for (item of services(); track item.id) {
+              @if (item.tone !== 'healthy') {
+                <span>{{ item.label }} · {{ item.state }} </span>
+              }
+            }
+          </p>
+        } @else if (!loading()) {
+          <p>The backend, provider connection and chess engine passed their last checks.</p>
+        }
+      </div>
     </div>
-  }
-
-  @if (error()) {
-    <div class="error-card">
-      <mat-icon>error_outline</mat-icon>
-      <span>{{ error() }}</span>
-    </div>
-  }
-
-  <app-openrouter-settings #settings />
-
-  <section class="status-grid">
-    <mat-card appearance="outlined" class="status-card">
-      <mat-card-content>
-        <div class="card-header">
-          <div>
-            <span class="card-kicker">Backend API</span>
-            <h2>{{ statusLabel(backendReachable()) }}</h2>
-          </div>
-          <mat-chip [class.healthy]="backendReachable()" [class.degraded]="!backendReachable()">
-            {{ statusTone(backendReachable()) }}
-          </mat-chip>
-        </div>
-        <p class="card-summary">The frontend can reach the backend configuration endpoint.</p>
-        <div class="card-footer meta-list">
-          <div class="meta-row">
-            <span>Backend version</span>
-            <strong>{{ backendVersion() }}</strong>
-          </div>
-          @if (status(); as currentStatus) {
-            <div class="meta-row">
-              <span>Backend checked at</span>
-              <strong>{{ currentStatus.checkedAt | date: 'medium' }}</strong>
+    <strong class="num">{{ healthyCount() }} / 3</strong>
+  </section>
+  <div class="arena-grid">
+    <section class="arena-panel">
+      <div class="arena-cap">
+        <h2>Services</h2>
+        <span class="arena-note">Select for details</span>
+      </div>
+      @for (item of services(); track item.id) {
+        <button
+          class="service"
+          [attr.aria-pressed]="selected() === item.id"
+          (click)="selected.set(item.id)"
+          aria-controls="service-detail"
+        >
+          <mat-icon>{{ item.icon }}</mat-icon><span
+            ><strong>{{ item.label }}</strong
+            ><span class="arena-note">{{ item.note }}</span></span
+          >
+          <span
+            class="arena-flag service-state"
+            [class.ok]="item.tone === 'healthy'"
+            [class.warn]="item.tone === 'degraded'"
+            >{{ item.state }}</span
+          >
+        </button>
+      }
+    </section>
+    <div id="service-detail">
+      <app-openrouter-settings #settings [hidden]="selected() !== 'provider'" />
+      @if (selected() === 'backend') {
+        <section class="arena-panel">
+          <div class="arena-cap"><h2>Backend API</h2></div>
+          <div class="arena-pad">
+            <p>
+              {{
+                loading()
+                  ? 'Checking the backend…'
+                  : backendReachable()
+                    ? 'The configuration endpoint is reachable.'
+                    : 'Check that the backend is running, then refresh.'
+              }}
+            </p>
+            <div class="arena-kv">
+              Backend version <strong class="num">{{ backendVersion() }}</strong>
             </div>
-          }
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card appearance="outlined" class="status-card">
-      <mat-card-content>
-        <div class="card-header">
-          <div>
-            <span class="card-kicker">OpenRouter</span>
-            <h2>{{ openRouterLabel() }}</h2>
+            @if (status(); as current) {
+              <div class="arena-kv">
+                Last checked <strong>{{ current.checkedAt | date: 'medium' }}</strong>
+              </div>
+            }
           </div>
-          <mat-chip
-            [class.healthy]="openRouterTone() === 'healthy'"
-            [class.degraded]="openRouterTone() === 'degraded'"
-          >
-            {{ openRouterBadge() }}
-          </mat-chip>
-        </div>
-        <p class="card-summary">{{ openRouterSummary() }}</p>
-        <p class="card-footer operator-note">
-          Tournament creation and live games depend on valid provider credentials.
-        </p>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card appearance="outlined" class="status-card">
-      <mat-card-content>
-        <div class="card-header">
-          <div>
-            <span class="card-kicker">Stockfish</span>
-            <h2>
-              {{ dependencyLabel(stockfishTone(), 'Eval online', 'Eval unavailable') }}
-            </h2>
+        </section>
+      } @else if (selected() === 'engine') {
+        <section class="arena-panel">
+          <div class="arena-cap"><h2>Stockfish</h2></div>
+          <div class="arena-pad">
+            <p>{{ stockfishSummary() }}</p>
+            <div class="arena-kv">
+              Live evaluation
+              <strong>{{ dependencyLabel(stockfishTone(), 'Ready', 'Unavailable') }}</strong>
+            </div>
+            <a routerLink="/practice" mat-button>Open practice</a>
           </div>
-          <mat-chip
-            [class.healthy]="stockfishTone() === 'healthy'"
-            [class.degraded]="stockfishTone() === 'degraded'"
-          >
-            {{ stockfishTone() }}
-          </mat-chip>
-        </div>
-        <p class="card-summary">{{ stockfishSummary() }}</p>
-        <p class="card-footer operator-note">
-          Live advantage-bar updates are only available when Stockfish is running.
-        </p>
-      </mat-card-content>
-    </mat-card>
+        </section>
+      }
+    </div>
+  </div>
+  <section class="arena-panel">
+    <div class="arena-cap"><h2>Troubleshooting</h2></div>
+    <details class="arena-disclosure">
+      <summary>Backend is unreachable</summary>
+      <p>
+        Check that the backend is running and inspect its startup logs. Refresh after it is ready.
+      </p>
+    </details>
+    <details class="arena-disclosure">
+      <summary>Provider validation fails</summary>
+      <p>
+        Select OpenRouter to test or replace an app-managed key. Change an operator-managed key in
+        its environment or secret file.
+      </p>
+    </details>
+    <details class="arena-disclosure">
+      <summary>Local engine is unavailable</summary>
+      <p>
+        Docker deployments bundle Stockfish. For source runs check the <code>stockfish</code> binary
+        on the backend’s <code>PATH</code>.
+      </p>
+    </details>
   </section>
-
-  <section class="troubleshooting" aria-labelledby="troubleshooting-title">
-    <mat-card appearance="outlined" class="status-card">
-      <mat-card-content>
-        <h2 id="troubleshooting-title" class="troubleshooting-title">Troubleshooting</h2>
-        <div class="troubleshooting-grid">
-          <div class="troubleshooting-item">
-            <h3>When OpenRouter is degraded</h3>
-            <p>
-              Test or replace the key in OpenRouter settings above. Operator-managed keys must be
-              changed in their environment or secret file.
-            </p>
-          </div>
-
-          <div class="troubleshooting-item">
-            <h3>When Stockfish is degraded</h3>
-            <p>
-              Docker deployments should bundle Stockfish automatically. Source-based runs need a
-              local <code>stockfish</code> binary on <code>PATH</code>.
-            </p>
-          </div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-  </section>
-</div>
+</main>

@@ -73,7 +73,7 @@
   gap: var(--app-space-1);
   padding: var(--app-space-1) var(--app-space-2);
   border: var(--app-rule-width) solid var(--app-divider);
-  border-radius: var(--app-surface-radius-md);
+  border-radius: var(--app-banner-radius);
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--app-text-secondary-size);
   font-weight: 500;
@@ -108,8 +108,8 @@
   min-width: 0;
   padding: var(--app-space-4);
   background: var(--app-card-bg);
-  border: var(--app-rule-width) solid var(--app-card-border);
-  border-radius: var(--app-surface-radius-md);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--app-banner-radius);
 }
 
 h2,
@@ -156,9 +156,9 @@ dt,
   gap: var(--app-page-gap);
 }
 
-.create-form {
+.create-form:not([hidden]) {
   display: grid;
-  gap: var(--app-space-4);
+  gap: var(--app-space-3);
 }
 
 .reload-confirmation {
@@ -188,18 +188,6 @@ dt,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: var(--app-space-3) var(--app-space-4);
-}
-
-.model-ids-field {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-.settings-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  mat-slide-toggle {
-    grid-column: 1 / -1;
-  }
 }
 
 .recipe-row {
@@ -304,7 +292,7 @@ td.num,
   vertical-align: middle;
 }
 
-.saved-table time {
+.saved-table .secondary {
   display: block;
   margin-block-start: var(--app-space-half);
   font-weight: 400;
@@ -385,7 +373,7 @@ td.num,
 .game-result .game-outcome {
   display: inline-block;
   padding-inline: var(--app-space-2);
-  border-radius: var(--app-surface-radius-md);
+  border-radius: var(--app-banner-radius);
   font-weight: 500;
 
   &[data-outcome='Win'],
@@ -511,4 +499,93 @@ td.num,
     display: grid;
     gap: var(--app-space-1);
   }
+}
+
+.arena-page .setup-layout {
+  gap: var(--app-space-4);
+}
+.run-management {
+  padding: var(--app-space-4);
+  border: 1px solid var(--app-warning-border);
+  border-radius: var(--app-banner-radius);
+}
+.arena-head h1 {
+  max-width: 38ch;
+}
+.arena-line h2,
+.arena-line h3 {
+  margin: 0;
+}
+.review-draft,
+.saved-table th,
+.picked button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.choices,
+.conditions,
+.limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--app-space-2);
+  align-items: center;
+}
+.conditions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.choices .arena-pill {
+  height: 100%;
+  padding: var(--app-space-2);
+  min-width: 0;
+}
+.choices .arena-pill span:not(.check) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.check {
+  margin-left: auto;
+}
+.choices .arena-pill:disabled {
+  color: var(--mat-sys-on-surface-variant);
+  cursor: default;
+}
+.picked .arena-pill {
+  min-height: 0;
+  font-size: var(--app-text-secondary-size);
+}
+.create-form mat-form-field {
+  min-width: 0;
+}
+.limits {
+  border-block: 1px solid var(--app-divider);
+  padding-block: var(--app-space-4);
+  gap: var(--app-space-4);
+}
+.limits .num {
+  display: block;
+  font-size: var(--mat-sys-title-large-size);
+}
+.catalog-search,
+.arena-line select {
+  min-width: 0;
+  height: var(--arena-control-height);
+  border: 1px solid var(--mat-sys-outline);
+  color: inherit;
+  background: var(--app-card-bg);
+  border-radius: var(--app-space-2);
+  padding-inline: var(--app-space-2);
+  font: inherit;
+}
+.form-footer button {
+  flex: none;
+}
+.saved-table {
+  margin-top: var(--app-space-3);
+}
+.saved-table tbody th {
+  padding-block: var(--app-space-3);
+}
+.saved-table a {
+  font-weight: 600;
 }
