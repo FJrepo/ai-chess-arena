@@ -1315,6 +1315,10 @@ class DurableRunsIT {
                 + "already have been charged. Check spend, then resume.", game.statusDetail, answer);
         assertNotNull(game.requestSentAt);
         assertEquals(List.of(Outcome.PROVIDER_RETRYABLE), outcomes(gameId));
+        if ("503 trailing garbage".equals(answer)) {
+            assertEquals(0, new BigDecimal("0.001").compareTo(game.totalCostUsd),
+                    "record reported usage even when trailing data makes the error delivery-uncertain");
+        }
     }
 
     private OpenRouterService installRouter(java.net.ServerSocket socket) {
@@ -1369,7 +1373,8 @@ class DurableRunsIT {
                             + "\"finish_reason\":\"error\"}]" + usage);
                     case "200 trailing value" -> response(200,
                             "{\"choices\":[{\"message\":{\"content\":\"{\\\"move\\\":\\\"e4\\\"}\"}}]} {}");
-                    case "503 trailing garbage" -> response(503, document + " garbage");
+                    case "503 trailing garbage" -> response(503,
+                            "{\"error\":{\"code\":503,\"message\":\"Something happened\"}" + usage + " garbage");
                     case "503 error without code" -> response(503, "{\"error\":{\"message\":\"Something happened\"}}");
                     case "503 headers then drop" -> "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json"
                             + "\r\nContent-Length: 200\r\n\r\n{\"error\":";

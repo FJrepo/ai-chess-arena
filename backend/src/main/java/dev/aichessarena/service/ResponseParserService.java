@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -65,11 +66,13 @@ public class ResponseParserService {
 
     private ParseResult tryParseJson(String json) {
         try {
-            JsonNode node = objectMapper.readTree(json);
+            // Prefer a complete leading answer over later examples or moves in the model's text.
+            JsonNode node = objectMapper.reader().without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(json);
             if (node == null || !node.isObject()) {
                 return null;
             }
-            // "message": null means no message (asText() would turn it into the text "null").
+            // "message": null means no message (asString() would turn it into the text "null").
             String message = node.hasNonNull("message") ? node.get("message").asString() : null;
             if (isResignation(node.get("resign"))) {
                 // "move" may be omitted when resigning; one sent along is kept so the caller can play it when

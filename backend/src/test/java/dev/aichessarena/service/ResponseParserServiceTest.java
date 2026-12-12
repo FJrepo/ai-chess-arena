@@ -30,6 +30,17 @@ class ResponseParserServiceTest {
     }
 
     @Test
+    void aLaterMoveDoesNotOverrideTheFirstCompleteResignation() {
+        var result = parser.parse("""
+                {"resign":true,"message":"I resign."} {"move":"e4"}
+                """);
+
+        assertTrue(result.resign());
+        assertNull(result.move());
+        assertEquals("I resign.", result.message());
+    }
+
+    @Test
     void parseAcceptsRawJsonResponse() {
         ResponseParserService.ParseResult result = parser.parse("{\"move\":\"Nf3\",\"message\":\"Your king looks shaky.\"}");
 

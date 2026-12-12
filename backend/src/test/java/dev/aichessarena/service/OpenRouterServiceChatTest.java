@@ -152,6 +152,20 @@ class OpenRouterServiceChatTest {
     }
 
     @Test
+    void trailingDataKeepsTheFirstReportedUsageWithoutAllowingAnAutomaticRetry() throws IOException {
+        var response = chat(serviceAnswering(503, """
+                {"error":{"code":503,"message":"Busy"},"usage":{"prompt_tokens":100,"completion_tokens":5,"cost":0.002}}
+                {"usage":{"cost":1}}
+                """));
+
+        assertTrue(response.deliveryUncertain());
+        assertTrue(response.isProviderFailure());
+        assertEquals(100, response.promptTokens());
+        assertEquals(5, response.completionTokens());
+        assertEquals(0.002, response.costUsd());
+    }
+
+    @Test
     void rateLimitsAndServerErrorsAreRetryable() throws IOException {
         assertFailure(429, "{\"error\":{\"code\":429,\"message\":\"Rate limited\"}}", ProviderOutcome.RETRYABLE,
                 "OpenRouter rate limit reached (HTTP 429): Rate limited");

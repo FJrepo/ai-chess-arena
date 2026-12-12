@@ -486,10 +486,14 @@ public class OpenRouterService {
                 ProviderOutcome.OK, 200, finishReason, null).withUsage(json.path("usage"));
     }
 
-    /** Error responses can also contain billable usage. A non-JSON error has no usable counters. */
+    /**
+     * An error can report billable usage before trailing data. Read only the first value for
+     * accounting. The separate strictTree check still controls whether a retry is safe.
+     */
     private LlmResponse withReportedUsage(LlmResponse response, String body) {
         try {
-            JsonNode json = objectMapper.readTree(body);
+            JsonNode json = objectMapper.reader().without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(body);
             return json == null ? response : response.withUsage(json.path("usage"));
         } catch (JacksonException e) {
             return response;

@@ -15,6 +15,7 @@ import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.util.UUID;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -154,7 +155,9 @@ public class MoveAttemptService {
     private String resolvedModelId(String rawResponse) {
         if (rawResponse == null) return null;
         try {
-            JsonNode response = json.readTree(rawResponse);
+            // Recover the model alongside usage from the first value, even on an uncertain delivery.
+            JsonNode response = json.reader().without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(rawResponse);
             String model = response == null ? null : response.path("model").stringValue(null);
             return model != null && model.length() <= 255 && model.matches("[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+")
                     ? model : null;
